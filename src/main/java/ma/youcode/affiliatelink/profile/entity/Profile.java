@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import ma.youcode.affiliatelink.common.enums.Role;
 import ma.youcode.affiliatelink.common.exception.BusinessRuleException;
 import ma.youcode.affiliatelink.profile.entity.enums.ProfileStatus;
 
@@ -23,6 +24,13 @@ public abstract class Profile {
     @Column(nullable = false, unique = true)
     private String email;
 
+    @Column(name = "password")
+    private String password;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "role", nullable = false, length = 20)
+    private Role role;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private ProfileStatus status = ProfileStatus.PENDING;
@@ -30,8 +38,19 @@ public abstract class Profile {
     @Column(nullable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
 
-    protected Profile(String email) {
+    protected Profile(String email, Role role) {
         this.email = email;
+        this.role = role;
+    }
+
+    protected Profile(String email, String password, Role role) {
+        this.email = email;
+        this.password = password;
+        this.role = role;
+    }
+
+    public void assignEncodedPassword(String encodedPassword) {
+        this.password = encodedPassword;
     }
 
     public void changeStatus(ProfileStatus target) {

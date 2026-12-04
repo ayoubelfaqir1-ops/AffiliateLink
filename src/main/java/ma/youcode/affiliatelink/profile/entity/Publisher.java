@@ -9,6 +9,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import ma.youcode.affiliatelink.common.enums.Niche;
+import ma.youcode.affiliatelink.common.enums.Role;
 
 @Entity
 @Table(name = "profile_publishers")
@@ -33,7 +34,7 @@ public class Publisher extends Profile {
     private String country;
 
     public Publisher(String email, String firstName, String lastName, Niche niche, String bio, String country) {
-        super(email);
+        super(email, Role.PUBLISHER);
         this.firstName = firstName;
         this.lastName = lastName;
         this.niche = niche;
