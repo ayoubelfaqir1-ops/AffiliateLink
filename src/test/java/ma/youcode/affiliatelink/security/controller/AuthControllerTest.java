@@ -2,15 +2,23 @@ package ma.youcode.affiliatelink.security.controller;
 
 import ma.youcode.affiliatelink.common.enums.Role;
 import ma.youcode.affiliatelink.common.exception.BusinessRuleException;
+import ma.youcode.affiliatelink.security.JwtAuthenticationFilter;
 import ma.youcode.affiliatelink.security.SecurityConfig;
+import ma.youcode.affiliatelink.security.dto.AuthResponse;
 import ma.youcode.affiliatelink.security.dto.RegisterResponse;
 import ma.youcode.affiliatelink.security.service.AuthService;
+import ma.youcode.affiliatelink.security.service.JwtService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.LockedException;
+import org.springframework.security.core.userdetails.User;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -18,20 +26,27 @@ import java.time.LocalDateTime;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(AuthController.class)
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, JwtAuthenticationFilter.class, JwtService.class})
 @DisplayName("Security Module: AuthController Web Slice Tests (@WebMvcTest)")
 class AuthControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
 
+    @Autowired
+    private JwtService jwtService;
+
     @MockitoBean
     private AuthService authService;
+
+    @MockitoBean
+    private UserDetailsService userDetailsService;
 
     @Test
     @DisplayName("POST /api/auth/register/advertiser - Should return 201 without password in response")
@@ -129,5 +144,99 @@ class AuthControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("POST /api/auth/login - Should return 200 with accessToken and refreshToken")
+    void shouldLoginAndReturnTokens() throws Exception {
+        AuthResponse response = new AuthResponse("jwt-token", "refresh-uuid", "Bearer", 900L);
+        when(authService.login(any())).thenReturn(response);
+
+        String body = """
+                {
+                  "email": "sara@example.com",
+                  "password": "Password123!"
+                }
+                """;
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").value("jwt-token"))
+                .andExpect(jsonPath("$.refreshToken").value("refresh-uuid"))
+                .andExpect(jsonPath("$.tokenType").value("Bearer"))
+                .andExpect(jsonPath("$.expiresIn").value(900));
+    }
+
+    @Test
+    @DisplayName("POST /api/auth/login - Should return 401 with uniform message on bad credentials")
+    void shouldReturn401OnBadCredentials() throws Exception {
+        when(authService.login(any())).thenThrow(new BadCredentialsException("Bad credentials"));
+
+        String body = """
+                {
+                  "email": "sara@example.com",
+                  "password": "WrongPassword!"
+                }
+                """;
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.detail").value("Invalid email or password"))
+                .andExpect(jsonPath("$.accessToken").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("POST /api/auth/login - Should return 401 with same message when account is suspended")
+    void shouldReturn401WhenSuspended() throws Exception {
+        when(authService.login(any())).thenThrow(new LockedException("User account is locked"));
+
+        String body = """
+                {
+                  "email": "suspended@example.com",
+                  "password": "Password123!"
+                }
+                """;
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.detail").value("Invalid email or password"))
+                .andExpect(jsonPath("$.accessToken").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("Protected route without Authorization header - Should return 401")
+    void shouldReturn401WithoutAuthorizationHeader() throws Exception {
+        mockMvc.perform(get("/api/protected-resource"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("Protected route with malformed JWT - Should return 401")
+    void shouldReturn401WithMalformedJwt() throws Exception {
+        mockMvc.perform(get("/api/protected-resource")
+                        .header("Authorization", "Bearer malformed.jwt.token"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("Protected route with valid JWT - Should pass SecurityFilterChain (not 401)")
+    void shouldAllowProtectedRouteWithValidJwt() throws Exception {
+        UserDetails user = User.withUsername("sara@example.com")
+                .password("encoded")
+                .roles("PUBLISHER")
+                .build();
+        when(userDetailsService.loadUserByUsername("sara@example.com")).thenReturn(user);
+
+        String token = jwtService.generateAccessToken(2L, "sara@example.com", Role.PUBLISHER);
+
+        mockMvc.perform(get("/api/protected-resource")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isNotFound());
     }
 }

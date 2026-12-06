@@ -3,13 +3,20 @@ package ma.youcode.affiliatelink.security.service;
 import ma.youcode.affiliatelink.common.enums.Niche;
 import ma.youcode.affiliatelink.common.enums.Role;
 import ma.youcode.affiliatelink.common.exception.BusinessRuleException;
+import ma.youcode.affiliatelink.profile.api.ProfileAuthApi;
+import ma.youcode.affiliatelink.profile.api.ProfileAuthDto;
 import ma.youcode.affiliatelink.profile.api.ProfileRegistrationApi;
 import ma.youcode.affiliatelink.profile.api.RegisterAdvertiserCommand;
 import ma.youcode.affiliatelink.profile.api.RegisterPublisherCommand;
 import ma.youcode.affiliatelink.profile.api.RegisteredProfileDto;
+import ma.youcode.affiliatelink.security.JwtProperties;
+import ma.youcode.affiliatelink.security.dto.AuthResponse;
+import ma.youcode.affiliatelink.security.dto.LoginRequest;
 import ma.youcode.affiliatelink.security.dto.RegisterAdvertiserRequest;
 import ma.youcode.affiliatelink.security.dto.RegisterPublisherRequest;
 import ma.youcode.affiliatelink.security.dto.RegisterResponse;
+import ma.youcode.affiliatelink.security.entity.RefreshToken;
+import ma.youcode.affiliatelink.security.repository.RefreshTokenRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -17,14 +24,19 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.LockedException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.LocalDateTime;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -35,7 +47,22 @@ class AuthServiceTest {
     private ProfileRegistrationApi profileRegistrationApi;
 
     @Mock
+    private ProfileAuthApi profileAuthApi;
+
+    @Mock
     private PasswordEncoder passwordEncoder;
+
+    @Mock
+    private AuthenticationManager authenticationManager;
+
+    @Mock
+    private JwtService jwtService;
+
+    @Mock
+    private JwtProperties jwtProperties;
+
+    @Mock
+    private RefreshTokenRepository refreshTokenRepository;
 
     @InjectMocks
     private AuthService authService;
@@ -115,5 +142,45 @@ class AuthServiceTest {
         assertThatThrownBy(() -> authService.registerAdvertiser(request))
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessage("Email is already in use");
+    }
+
+    @Test
+    @DisplayName("login - Should authenticate, save refresh token, and return AuthResponse")
+    void shouldAuthenticateAndReturnTokens() {
+        LoginRequest request = new LoginRequest("sara@example.com", "Secret123!");
+        ProfileAuthDto profile = new ProfileAuthDto(2L, "sara@example.com", "$2a$10$hash", Role.PUBLISHER, "ACTIVE");
+
+        when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class)))
+                .thenReturn(new UsernamePasswordAuthenticationToken("sara@example.com", null));
+        when(profileAuthApi.findByEmail("sara@example.com")).thenReturn(Optional.of(profile));
+        when(jwtService.generateAccessToken(2L, "sara@example.com", Role.PUBLISHER)).thenReturn("jwt-access-token");
+        when(jwtService.getAccessExpirationSeconds()).thenReturn(900L);
+        when(jwtProperties.refreshExpirationMs()).thenReturn(604_800_000L);
+
+        AuthResponse response = authService.login(request);
+
+        ArgumentCaptor<RefreshToken> tokenCaptor = ArgumentCaptor.forClass(RefreshToken.class);
+        verify(refreshTokenRepository).save(tokenCaptor.capture());
+
+        assertThat(response.accessToken()).isEqualTo("jwt-access-token");
+        assertThat(response.refreshToken()).isNotBlank();
+        assertThat(response.tokenType()).isEqualTo("Bearer");
+        assertThat(response.expiresIn()).isEqualTo(900L);
+        assertThat(tokenCaptor.getValue().getProfileId()).isEqualTo(2L);
+        assertThat(tokenCaptor.getValue().isRevoked()).isFalse();
+    }
+
+    @Test
+    @DisplayName("login - Should not issue or save any token when account is suspended")
+    void shouldSaveNoTokenWhenAccountSuspended() {
+        LoginRequest request = new LoginRequest("suspended@example.com", "Secret123!");
+
+        when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class)))
+                .thenThrow(new LockedException("User account is locked"));
+
+        assertThatThrownBy(() -> authService.login(request))
+                .isInstanceOf(LockedException.class);
+
+        verifyNoInteractions(refreshTokenRepository, jwtService);
     }
 }

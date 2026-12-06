@@ -1,0 +1,2609 @@
+{
+  "info": {
+    "_postman_id": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+    "name": "AffiliateLink API",
+    "description": "Complete Postman Collection (v2.1.0) for the AffiliateLink Spring Modulith REST API.\n\n### Base URL & Port\nConfigured in `application.yaml` on port `8081` (`{{baseUrl}} = http://localhost:8081`).\n\n### Authentication\n- `/api/auth/**` endpoints (`/register/advertiser`, `/register/publisher`) are public (`permitAll()`).\n- All other `/api/**` endpoints require authentication (`anyRequest().authenticated()`). Requests include a Bearer token header (`Authorization: Bearer {{authToken}}`) where applicable, and unauthenticated requests return `401 Unauthorized`.\n\n### Error Format (RFC 7807 ProblemDetail)\nAll errors return `application/problem+json` with:\n```json\n{\n  \"type\": \"about:blank\",\n  \"title\": \"Conflict\",\n  \"status\": 409,\n  \"detail\": \"...\"\n}\n```\n- `400 Bad Request`: Bean Validation (`MethodArgumentNotValidException`) includes an `errors` object mapping field names to validation messages.\n- `401 Unauthorized` / `403 Forbidden`: Handled by `SecurityConfig`.\n- `404 Not Found`: `ResourceNotFoundException`.\n- `409 Conflict`: `BusinessRuleException` (state transitions, duplicate emails, inactive advertisers, invalid campaign dates/payouts).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{authToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8081",
+      "type": "string"
+    },
+    {
+      "key": "authToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "refreshToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "advertiserId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "publisherId",
+      "value": "2",
+      "type": "string"
+    },
+    {
+      "key": "offreId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "campaignId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "demoEmail",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "demoPublisherEmail",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "demoAdvertiserId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "demoPublisherId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "demoOffreId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "demoCampaignId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "demoStartDate",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "demoEndDate",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "demoPastDate",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "0. LIVE DEMO (End-to-End)",
+      "description": "Sequential end-to-end scenario covering the core AffiliateLink workflow:\n1. Register Advertiser & Publisher (public `/api/auth/register/*`)\n2. Activate Advertiser (`PENDING` -> `ACTIVE`)\n3. Create Offer & Search Offers with pagination\n4. Create Campaign (`DRAFT`) & Activate (`DRAFT` -> `ACTIVE`)\n5. Verify rejected action (`CPA_PERCENT > 100` -> `409 Conflict`)\n6. Suspend Advertiser (`ACTIVE` -> `SUSPENDED`) triggering `AdvertiserSuspended` event\n7. Verify active campaigns are automatically paused (`PAUSED`).\n\nNote: Steps 3-10 require authentication (`{{authToken}}`).",
+      "item": [
+        {
+          "name": "POST /api/auth/register/advertiser — 1. Register Advertiser (Demo)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ts = Date.now();",
+                  "pm.collectionVariables.set('demoEmail', `demo.adv.${ts}@example.com`);",
+                  "pm.collectionVariables.set('demoPublisherEmail', `demo.pub.${ts}@example.com`);",
+                  "",
+                  "const today = new Date();",
+                  "const start = new Date(today.getTime() + 86400000);",
+                  "const end = new Date(today.getTime() + 31 * 86400000);",
+                  "const past = new Date(today.getTime() - 10 * 86400000);",
+                  "pm.collectionVariables.set('demoStartDate', start.toISOString().slice(0, 10));",
+                  "pm.collectionVariables.set('demoEndDate', end.toISOString().slice(0, 10));",
+                  "pm.collectionVariables.set('demoPastDate', past.toISOString().slice(0, 10));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test('Advertiser registered in PENDING status', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.id).to.be.a('number');",
+                  "    pm.expect(json.role).to.eql('ADVERTISER');",
+                  "    pm.expect(json.status).to.eql('PENDING');",
+                  "    pm.collectionVariables.set('demoAdvertiserId', String(json.id));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{demoEmail}}\",\n  \"password\": \"SecurePass123!\",\n  \"companyName\": \"Demo Tech Corp\",\n  \"sector\": \"SaaS\",\n  \"website\": \"https://demotech.example.com\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register/advertiser",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "register", "advertiser"]
+            },
+            "description": "Registers a fresh advertiser with a unique timestamped email and initializes dynamic future/past dates for the demo."
+          }
+        },
+        {
+          "name": "POST /api/auth/register/publisher — 2. Register Publisher (Demo)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test('Publisher registered in PENDING status', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.id).to.be.a('number');",
+                  "    pm.expect(json.role).to.eql('PUBLISHER');",
+                  "    pm.expect(json.status).to.eql('PENDING');",
+                  "    pm.collectionVariables.set('demoPublisherId', String(json.id));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{demoPublisherEmail}}\",\n  \"password\": \"SecurePass123!\",\n  \"firstName\": \"Salma\",\n  \"lastName\": \"Bennani\",\n  \"niche\": \"TECH\",\n  \"bio\": \"Tech reviewer and affiliate creator\",\n  \"country\": \"Morocco\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register/publisher",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "register", "publisher"]
+            },
+            "description": "Registers a publisher in the TECH niche."
+          }
+        },
+        {
+          "name": "PATCH /api/admin/profiles/{{demoAdvertiserId}}/status — 3. Activate Advertiser",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 204 No Content', function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"ACTIVE\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/profiles/{{demoAdvertiserId}}/status",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "profiles", "{{demoAdvertiserId}}", "status"]
+            },
+            "description": "Transitions the demo advertiser from PENDING to ACTIVE so they can create offers and campaigns."
+          }
+        },
+        {
+          "name": "POST /api/offres — 4. Create Offer for Active Advertiser",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test('Offer created with normalized tags', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.id).to.be.a('number');",
+                  "    pm.expect(json.advertiserId).to.eql(Number(pm.collectionVariables.get('demoAdvertiserId')));",
+                  "    pm.expect(json.niche).to.eql('TECH');",
+                  "    pm.expect(json.tags).to.include('saas');",
+                  "    pm.collectionVariables.set('demoOffreId', String(json.id));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"advertiserId\": {{demoAdvertiserId}},\n  \"title\": \"Cloud Analytics Pro\",\n  \"description\": \"Annual SaaS subscription affiliate offer\",\n  \"landingUrl\": \"https://demotech.example.com/analytics\",\n  \"niche\": \"TECH\",\n  \"tags\": [\"SaaS\", \"Analytics\"]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/offres",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "offres"]
+            },
+            "description": "Creates an offer for the newly activated advertiser and saves `demoOffreId`."
+          }
+        },
+        {
+          "name": "GET /api/offres — 5. Search Offers by Niche & Keyword",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Paginated response contains created offer', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.content).to.be.an('array');",
+                  "    pm.expect(json).to.have.property('totalElements');",
+                  "    const ids = json.content.map(o => String(o.id));",
+                  "    pm.expect(ids).to.include(pm.collectionVariables.get('demoOffreId'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/offres?niche=TECH&keyword=Analytics&page=0&size=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "offres"],
+              "query": [
+                {
+                  "key": "niche",
+                  "value": "TECH"
+                },
+                {
+                  "key": "keyword",
+                  "value": "Analytics"
+                },
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Searches offers using JPA Specifications (`niche`, `keyword`) and verifies Spring `Page<OffreResponse>` structure."
+          }
+        },
+        {
+          "name": "POST /api/offres/{{demoOffreId}}/campaigns — 6. Create Campaign (DRAFT)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test('Campaign created in DRAFT status', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.id).to.be.a('number');",
+                  "    pm.expect(json.status).to.eql('DRAFT');",
+                  "    pm.expect(json.payoutModel).to.eql('CPA_PERCENT');",
+                  "    pm.collectionVariables.set('demoCampaignId', String(json.id));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Q1 Launch Campaign\",\n  \"startDate\": \"{{demoStartDate}}\",\n  \"endDate\": \"{{demoEndDate}}\",\n  \"budget\": 5000.00,\n  \"payoutModel\": \"CPA_PERCENT\",\n  \"payoutValue\": 15.00\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/offres/{{demoOffreId}}/campaigns",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "offres", "{{demoOffreId}}", "campaigns"]
+            },
+            "description": "Creates a campaign under the demo offer using dynamic future dates."
+          }
+        },
+        {
+          "name": "PATCH /api/campaigns/{{demoCampaignId}}/status — 7. Activate Campaign (DRAFT -> ACTIVE)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 204 No Content', function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"ACTIVE\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/campaigns/{{demoCampaignId}}/status",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "campaigns", "{{demoCampaignId}}", "status"]
+            },
+            "description": "Transitions the demo campaign from DRAFT to ACTIVE."
+          }
+        },
+        {
+          "name": "POST /api/offres/{{demoOffreId}}/campaigns — 8. Rejected Action: CPA_PERCENT > 100 (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 409 Conflict', function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});",
+                  "pm.test('RFC 7807 ProblemDetail returned for invalid payout', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.status).to.eql(409);",
+                  "    pm.expect(json.detail).to.include('Invalid payout value');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Invalid Payout Campaign\",\n  \"startDate\": \"{{demoStartDate}}\",\n  \"endDate\": \"{{demoEndDate}}\",\n  \"budget\": 1000.00,\n  \"payoutModel\": \"CPA_PERCENT\",\n  \"payoutValue\": 150.00\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/offres/{{demoOffreId}}/campaigns",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "offres", "{{demoOffreId}}", "campaigns"]
+            },
+            "description": "Verifies domain rule rejection: `CPA_PERCENT` must be between 0 and 100."
+          }
+        },
+        {
+          "name": "PATCH /api/admin/profiles/{{demoAdvertiserId}}/status — 9. Suspend Advertiser (Auto-Pause Event)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 204 No Content', function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"SUSPENDED\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/profiles/{{demoAdvertiserId}}/status",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "profiles", "{{demoAdvertiserId}}", "status"]
+            },
+            "description": "Suspends the advertiser (`ACTIVE` -> `SUSPENDED`), publishing `AdvertiserSuspended` event consumed by `offer` module to pause all active campaigns."
+          }
+        },
+        {
+          "name": "GET /api/campaigns?status=PAUSED — 10. Verify Campaign Auto-Paused",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Demo campaign is now PAUSED', function () {",
+                  "    const list = pm.response.json();",
+                  "    pm.expect(list).to.be.an('array');",
+                  "    const demoId = Number(pm.collectionVariables.get('demoCampaignId'));",
+                  "    const found = list.find(c => c.id === demoId);",
+                  "    pm.expect(found).to.not.be.undefined;",
+                  "    pm.expect(found.status).to.eql('PAUSED');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/campaigns?status=PAUSED",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "campaigns"],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "PAUSED"
+                }
+              ]
+            },
+            "description": "Verifies final state after `AdvertiserSuspended` event processing: the active demo campaign is now `PAUSED`."
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Auth & Registration",
+      "description": "Public registration endpoints under `/api/auth` (`permitAll()` in `SecurityConfig`).",
+      "item": [
+        {
+          "name": "Happy Paths",
+          "description": "Nominal registration flows for Advertisers and Publishers.",
+          "item": [
+            {
+              "name": "POST /api/auth/register/advertiser — Register advertiser (201)",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('demoEmail', `adv.${Date.now()}@example.com`);"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201 Created', function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response contains RegisterResponse fields', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.all.keys('id', 'email', 'role', 'status', 'createdAt');",
+                      "    pm.expect(json.role).to.eql('ADVERTISER');",
+                      "    pm.expect(json.status).to.eql('PENDING');",
+                      "    pm.collectionVariables.set('advertiserId', String(json.id));",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{demoEmail}}\",\n  \"password\": \"StrongPass123\",\n  \"companyName\": \"Atlas Commerce\",\n  \"sector\": \"E-Commerce\",\n  \"website\": \"https://atlas.example.com\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/register/advertiser",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "auth", "register", "advertiser"]
+                },
+                "description": "Registers a new Advertiser with BCrypt-encoded password and initial status `PENDING`."
+              }
+            },
+            {
+              "name": "POST /api/auth/register/publisher — Register publisher (201)",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('demoPublisherEmail', `pub.${Date.now()}@example.com`);"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201 Created', function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response contains RegisterResponse fields', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.all.keys('id', 'email', 'role', 'status', 'createdAt');",
+                      "    pm.expect(json.role).to.eql('PUBLISHER');",
+                      "    pm.expect(json.status).to.eql('PENDING');",
+                      "    pm.collectionVariables.set('publisherId', String(json.id));",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{demoPublisherEmail}}\",\n  \"password\": \"StrongPass123\",\n  \"firstName\": \"Youssef\",\n  \"lastName\": \"Amrani\",\n  \"niche\": \"GAMING\",\n  \"bio\": \"Gaming content creator\",\n  \"country\": \"Morocco\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/register/publisher",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "auth", "register", "publisher"]
+                },
+                "description": "Registers a new Publisher with BCrypt-encoded password and initial status `PENDING`."
+              }
+            },
+            {
+              "name": "POST /api/auth/login — Login (200)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response contains accessToken and refreshToken', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.all.keys('accessToken', 'refreshToken', 'tokenType', 'expiresIn');",
+                      "    pm.expect(json.tokenType).to.eql('Bearer');",
+                      "    pm.expect(json.accessToken).to.be.a('string').and.not.empty;",
+                      "    pm.expect(json.refreshToken).to.be.a('string').and.not.empty;",
+                      "    pm.collectionVariables.set('authToken', json.accessToken);",
+                      "    pm.collectionVariables.set('refreshToken', json.refreshToken);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{demoEmail}}\",\n  \"password\": \"StrongPass123\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/login",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "auth", "login"]
+                },
+                "description": "Authenticates a registered user (run after Register Advertiser) and stores `authToken` and `refreshToken` in collection variables."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Error Cases & Business Rules",
+          "description": "Validation failures (400) and duplicate email conflicts (409).",
+          "item": [
+            {
+              "name": "POST /api/auth/register/advertiser — Invalid email & short password (400)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400 Bad Request', function () {",
+                      "    pm.response.to.have.status(400);",
+                      "});",
+                      "pm.test('ProblemDetail includes field validation errors', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json.status).to.eql(400);",
+                      "    pm.expect(json.errors).to.be.an('object');",
+                      "    pm.expect(json.errors).to.have.property('email');",
+                      "    pm.expect(json.errors).to.have.property('password');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"not-an-email\",\n  \"password\": \"123\",\n  \"companyName\": \"\",\n  \"sector\": \"Tech\",\n  \"website\": \"https://example.com\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/register/advertiser",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "auth", "register", "advertiser"]
+                },
+                "description": "Triggers Bean Validation (`@Email`, `@Size(min=8)`, `@NotBlank`) returning `400 Bad Request`."
+              }
+            },
+            {
+              "name": "POST /api/auth/register/publisher — Missing required fields (400)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400 Bad Request', function () {",
+                      "    pm.response.to.have.status(400);",
+                      "});",
+                      "pm.test('ProblemDetail lists missing fields', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json.errors).to.have.property('niche');",
+                      "    pm.expect(json.errors).to.have.property('country');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"valid.pub@example.com\",\n  \"password\": \"StrongPass123\",\n  \"firstName\": \"Ali\",\n  \"lastName\": \"Tazi\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/register/publisher",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "auth", "register", "publisher"]
+                },
+                "description": "Missing `@NotNull niche` and `@NotBlank country` returns `400 Bad Request`."
+              }
+            },
+            {
+              "name": "POST /api/auth/register/advertiser — Duplicate email conflict (409)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409 Conflict', function () {",
+                      "    pm.response.to.have.status(409);",
+                      "});",
+                      "pm.test('ProblemDetail indicates email already in use', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json.status).to.eql(409);",
+                      "    pm.expect(json.detail).to.include('already in use');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{demoEmail}}\",\n  \"password\": \"StrongPass123\",\n  \"companyName\": \"Duplicate Corp\",\n  \"sector\": \"Retail\",\n  \"website\": \"https://dup.example.com\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/register/advertiser",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "auth", "register", "advertiser"]
+                },
+                "description": "Re-using `{{demoEmail}}` violates `ProfileRegistrationApiImpl.ensureEmailAvailable` and returns `409 Conflict`."
+              }
+            },
+            {
+              "name": "POST /api/auth/login — Invalid credentials (401)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 401 Unauthorized', function () {",
+                      "    pm.response.to.have.status(401);",
+                      "});",
+                      "pm.test('Uniform error detail returned without tokens', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json.status).to.eql(401);",
+                      "    pm.expect(json.detail).to.eql('Invalid email or password');",
+                      "    pm.expect(json.accessToken).to.be.undefined;",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{demoEmail}}\",\n  \"password\": \"WrongPassword999\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/login",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "auth", "login"]
+                },
+                "description": "Verifies wrong credentials (or suspended account) return `401` with the uniform message `Invalid email or password`."
+              }
+            },
+            {
+              "name": "POST /api/auth/login — Invalid payload (400)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400 Bad Request', function () {",
+                      "    pm.response.to.have.status(400);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"not-an-email\",\n  \"password\": \"\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/login",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "auth", "login"]
+                },
+                "description": "Triggers Bean Validation (`@Email`, `@NotBlank`) on `LoginRequest` and returns `400 Bad Request`."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Advertisers",
+      "description": "Advertiser profile management endpoints under `/api/advertisers` (authentication required).",
+      "item": [
+        {
+          "name": "Happy Paths",
+          "description": "Create, list, and retrieve advertisers.",
+          "item": [
+            {
+              "name": "POST /api/advertisers — Create advertiser (201)",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('demoEmail', `adv.direct.${Date.now()}@example.com`);"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201 Created', function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('AdvertiserResponse returned and saved', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.all.keys('id', 'email', 'status', 'createdAt', 'companyName', 'sector', 'website');",
+                      "    pm.expect(json.status).to.eql('PENDING');",
+                      "    pm.collectionVariables.set('advertiserId', String(json.id));",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{demoEmail}}\",\n  \"companyName\": \"Maghreb Cloud\",\n  \"sector\": \"Cloud\",\n  \"website\": \"https://maghrebcloud.example.com\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/advertisers",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "advertisers"]
+                },
+                "description": "Creates a new advertiser via `AdvertiserController`."
+              }
+            },
+            {
+              "name": "GET /api/advertisers — List all advertisers (200)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response is an array of advertisers', function () {",
+                      "    pm.expect(pm.response.json()).to.be.an('array');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/advertisers",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "advertisers"]
+                },
+                "description": "Returns all advertisers."
+              }
+            },
+            {
+              "name": "GET /api/advertisers/{{advertiserId}} — Get advertiser by ID (200)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Advertiser matches requested ID', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(String(json.id)).to.eql(pm.collectionVariables.get('advertiserId'));",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/advertisers/{{advertiserId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "advertisers", "{{advertiserId}}"]
+                },
+                "description": "Fetches a single advertiser by ID."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Error Cases & Business Rules",
+          "description": "Auth rejection (401), validation (400), missing resource (404), and duplicate email (409).",
+          "item": [
+            {
+              "name": "GET /api/advertisers — Unauthenticated request rejected (401)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 401 Unauthorized', function () {",
+                      "    pm.response.to.have.status(401);",
+                      "});",
+                      "pm.test('RFC 7807 ProblemDetail returned by SecurityConfig', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json.status).to.eql(401);",
+                      "    pm.expect(json.detail).to.include('Authentication is required');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/advertisers",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "advertisers"]
+                },
+                "description": "Verifies `SecurityConfig` rejects unauthenticated requests with `401 Unauthorized`."
+              }
+            },
+            {
+              "name": "POST /api/advertisers — Validation error (400)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400 Bad Request', function () {",
+                      "    pm.response.to.have.status(400);",
+                      "});",
+                      "pm.test('Errors map contains invalid fields', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json.errors).to.have.property('email');",
+                      "    pm.expect(json.errors).to.have.property('companyName');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"invalid\",\n  \"companyName\": \"\",\n  \"sector\": \"Tech\",\n  \"website\": \"https://example.com\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/advertisers",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "advertisers"]
+                },
+                "description": "Triggers `MethodArgumentNotValidException` for invalid email and blank companyName."
+              }
+            },
+            {
+              "name": "POST /api/advertisers — Duplicate email conflict (409)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409 Conflict', function () {",
+                      "    pm.response.to.have.status(409);",
+                      "});",
+                      "pm.test('Detail mentions email already in use', function () {",
+                      "    pm.expect(pm.response.json().detail).to.include('already in use');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{demoEmail}}\",\n  \"companyName\": \"Another Co\",\n  \"sector\": \"Tech\",\n  \"website\": \"https://another.example.com\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/advertisers",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "advertisers"]
+                },
+                "description": "Duplicate email violates uniqueness rule in `AdvertiserService` (`409 Conflict`)."
+              }
+            },
+            {
+              "name": "GET /api/advertisers/999999 — Advertiser not found (404)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 404 Not Found', function () {",
+                      "    pm.response.to.have.status(404);",
+                      "});",
+                      "pm.test('ProblemDetail indicates missing advertiser', function () {",
+                      "    pm.expect(pm.response.json().detail).to.include('Advertiser not found');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/advertisers/999999",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "advertisers", "999999"]
+                },
+                "description": "Non-existent advertiser ID throws `ResourceNotFoundException` (`404 Not Found`)."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Publishers",
+      "description": "Publisher profile management endpoints under `/api/publishers` (authentication required).",
+      "item": [
+        {
+          "name": "Happy Paths",
+          "description": "Create, list, and retrieve publishers.",
+          "item": [
+            {
+              "name": "POST /api/publishers — Create publisher (201)",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('demoPublisherEmail', `pub.direct.${Date.now()}@example.com`);"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201 Created', function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('PublisherResponse returned and saved', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.all.keys('id', 'email', 'status', 'createdAt', 'firstName', 'lastName', 'niche', 'bio', 'country');",
+                      "    pm.expect(json.status).to.eql('PENDING');",
+                      "    pm.collectionVariables.set('publisherId', String(json.id));",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{demoPublisherEmail}}\",\n  \"firstName\": \"Karim\",\n  \"lastName\": \"Idrissi\",\n  \"niche\": \"TECH\",\n  \"bio\": \"Developer blog\",\n  \"country\": \"Morocco\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/publishers",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "publishers"]
+                },
+                "description": "Creates a new publisher via `PublisherController`."
+              }
+            },
+            {
+              "name": "GET /api/publishers — List all publishers (200)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response is an array of publishers', function () {",
+                      "    pm.expect(pm.response.json()).to.be.an('array');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/publishers",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "publishers"]
+                },
+                "description": "Returns all publishers."
+              }
+            },
+            {
+              "name": "GET /api/publishers/{{publisherId}} — Get publisher by ID (200)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Publisher matches requested ID', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(String(json.id)).to.eql(pm.collectionVariables.get('publisherId'));",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/publishers/{{publisherId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "publishers", "{{publisherId}}"]
+                },
+                "description": "Fetches a single publisher by ID."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Error Cases & Business Rules",
+          "description": "Auth rejection (401), validation (400), missing resource (404), and duplicate email (409).",
+          "item": [
+            {
+              "name": "GET /api/publishers — Unauthenticated request rejected (401)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 401 Unauthorized', function () {",
+                      "    pm.response.to.have.status(401);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/publishers",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "publishers"]
+                },
+                "description": "Verifies unauthenticated access is rejected with `401 Unauthorized`."
+              }
+            },
+            {
+              "name": "POST /api/publishers — Validation error: missing niche & country (400)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400 Bad Request', function () {",
+                      "    pm.response.to.have.status(400);",
+                      "});",
+                      "pm.test('Errors map includes niche and country', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json.errors).to.have.property('niche');",
+                      "    pm.expect(json.errors).to.have.property('country');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"bad.pub@example.com\",\n  \"firstName\": \"Ali\",\n  \"lastName\": \"Tazi\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/publishers",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "publishers"]
+                },
+                "description": "Missing `@NotNull niche` and `@NotBlank country` returns `400 Bad Request`."
+              }
+            },
+            {
+              "name": "POST /api/publishers — Duplicate email conflict (409)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409 Conflict', function () {",
+                      "    pm.response.to.have.status(409);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{demoPublisherEmail}}\",\n  \"firstName\": \"Dup\",\n  \"lastName\": \"User\",\n  \"niche\": \"TECH\",\n  \"country\": \"Morocco\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/publishers",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "publishers"]
+                },
+                "description": "Duplicate email violates uniqueness rule in `PublisherService` (`409 Conflict`)."
+              }
+            },
+            {
+              "name": "GET /api/publishers/999999 — Publisher not found (404)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 404 Not Found', function () {",
+                      "    pm.response.to.have.status(404);",
+                      "});",
+                      "pm.test('Detail indicates missing publisher', function () {",
+                      "    pm.expect(pm.response.json().detail).to.include('Publisher not found');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/publishers/999999",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "publishers", "999999"]
+                },
+                "description": "Non-existent publisher ID returns `404 Not Found`."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Admin Profiles",
+      "description": "Admin profile status transitions under `/api/admin/profiles` (`PENDING -> ACTIVE`, `ACTIVE -> SUSPENDED`, `SUSPENDED -> ACTIVE`).",
+      "item": [
+        {
+          "name": "Happy Paths",
+          "description": "Valid `ProfileStatus` state machine transitions.",
+          "item": [
+            {
+              "name": "PATCH /api/admin/profiles/{{advertiserId}}/status — Activate PENDING profile (204)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 204 No Content', function () {",
+                      "    pm.response.to.have.status(204);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"ACTIVE\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/profiles/{{advertiserId}}/status",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "admin", "profiles", "{{advertiserId}}", "status"]
+                },
+                "description": "Transitions profile from `PENDING` to `ACTIVE`."
+              }
+            },
+            {
+              "name": "PATCH /api/admin/profiles/{{advertiserId}}/status — Suspend ACTIVE profile (204)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 204 No Content', function () {",
+                      "    pm.response.to.have.status(204);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"SUSPENDED\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/profiles/{{advertiserId}}/status",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "admin", "profiles", "{{advertiserId}}", "status"]
+                },
+                "description": "Transitions profile from `ACTIVE` to `SUSPENDED` and publishes `AdvertiserSuspended` if profile is an `Advertiser`."
+              }
+            },
+            {
+              "name": "PATCH /api/admin/profiles/{{advertiserId}}/status — Reactivate SUSPENDED profile (204)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 204 No Content', function () {",
+                      "    pm.response.to.have.status(204);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"ACTIVE\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/profiles/{{advertiserId}}/status",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "admin", "profiles", "{{advertiserId}}", "status"]
+                },
+                "description": "Transitions profile from `SUSPENDED` back to `ACTIVE`."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Error Cases & Business Rules",
+          "description": "Auth rejection (401), validation (400), missing profile (404), and invalid state transition (409).",
+          "item": [
+            {
+              "name": "PATCH /api/admin/profiles/{{advertiserId}}/status — Unauthenticated (401)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 401 Unauthorized', function () {",
+                      "    pm.response.to.have.status(401);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"ACTIVE\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/profiles/{{advertiserId}}/status",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "admin", "profiles", "{{advertiserId}}", "status"]
+                },
+                "description": "Unauthenticated request returns `401 Unauthorized`."
+              }
+            },
+            {
+              "name": "PATCH /api/admin/profiles/{{advertiserId}}/status — Validation error: null status (400)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400 Bad Request', function () {",
+                      "    pm.response.to.have.status(400);",
+                      "});",
+                      "pm.test('Errors map includes status', function () {",
+                      "    pm.expect(pm.response.json().errors).to.have.property('status');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/profiles/{{advertiserId}}/status",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "admin", "profiles", "{{advertiserId}}", "status"]
+                },
+                "description": "`@NotNull status` violation returns `400 Bad Request`."
+              }
+            },
+            {
+              "name": "PATCH /api/admin/profiles/999999/status — Profile not found (404)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 404 Not Found', function () {",
+                      "    pm.response.to.have.status(404);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"ACTIVE\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/profiles/999999/status",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "admin", "profiles", "999999", "status"]
+                },
+                "description": "Missing profile returns `404 Not Found`."
+              }
+            },
+            {
+              "name": "PATCH /api/admin/profiles/{{publisherId}}/status — Invalid transition PENDING -> SUSPENDED (409)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409 Conflict', function () {",
+                      "    pm.response.to.have.status(409);",
+                      "});",
+                      "pm.test('Detail explains disallowed transition', function () {",
+                      "    pm.expect(pm.response.json().detail).to.include('not allowed');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"SUSPENDED\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/profiles/{{publisherId}}/status",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "admin", "profiles", "{{publisherId}}", "status"]
+                },
+                "description": "Assumes `{{publisherId}}` is `PENDING`; `PENDING -> SUSPENDED` is disallowed by `ProfileStatus.canTransitionTo` (`409 Conflict`)."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5. Offers",
+      "description": "Offer & nested Campaign creation endpoints under `/api/offres`.",
+      "item": [
+        {
+          "name": "Happy Paths",
+          "description": "Offer CRUD, specification search/pagination, and nested campaign creation.",
+          "item": [
+            {
+              "name": "POST /api/offres — Create offer for ACTIVE advertiser (201)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201 Created', function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('OffreResponse returned and saved', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.all.keys('id', 'advertiserId', 'title', 'description', 'landingUrl', 'niche', 'createdAt', 'tags', 'campaigns');",
+                      "    pm.collectionVariables.set('offreId', String(json.id));",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"advertiserId\": {{advertiserId}},\n  \"title\": \"Summer Hosting Deal\",\n  \"description\": \"50% off managed cloud hosting\",\n  \"landingUrl\": \"https://maghrebcloud.example.com/summer\",\n  \"niche\": \"TECH\",\n  \"tags\": [\"Cloud\", \"Hosting\"]\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/offres",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "offres"]
+                },
+                "description": "Creates an offer for an `ACTIVE` advertiser."
+              }
+            },
+            {
+              "name": "GET /api/offres — Search offers with filters & pagination (200)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Spring Page structure is present', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json.content).to.be.an('array');",
+                      "    pm.expect(json).to.have.property('totalElements');",
+                      "    pm.expect(json).to.have.property('totalPages');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/offres?niche=TECH&advertiserId={{advertiserId}}&tag=cloud&keyword=Hosting&page=0&size=10",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "offres"],
+                  "query": [
+                    {
+                      "key": "niche",
+                      "value": "TECH"
+                    },
+                    {
+                      "key": "advertiserId",
+                      "value": "{{advertiserId}}"
+                    },
+                    {
+                      "key": "tag",
+                      "value": "cloud"
+                    },
+                    {
+                      "key": "keyword",
+                      "value": "Hosting"
+                    },
+                    {
+                      "key": "page",
+                      "value": "0"
+                    },
+                    {
+                      "key": "size",
+                      "value": "10"
+                    }
+                  ]
+                },
+                "description": "Searches offers using optional filters (`niche`, `advertiserId`, `tag`, `keyword`) and pagination."
+              }
+            },
+            {
+              "name": "GET /api/offres/{{offreId}} — Get offer by ID (200)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Offer ID matches', function () {",
+                      "    pm.expect(String(pm.response.json().id)).to.eql(pm.collectionVariables.get('offreId'));",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/offres/{{offreId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "offres", "{{offreId}}"]
+                },
+                "description": "Fetches a single offer by ID."
+              }
+            },
+            {
+              "name": "PUT /api/offres/{{offreId}} — Update offer & replace tags (200)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Offer fields and tags updated', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json.title).to.eql('Summer Hosting Deal Updated');",
+                      "    pm.expect(json.tags).to.include('devops');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Summer Hosting Deal Updated\",\n  \"description\": \"Updated 60% discount\",\n  \"landingUrl\": \"https://maghrebcloud.example.com/summer-v2\",\n  \"niche\": \"TECH\",\n  \"tags\": [\"DevOps\", \"Cloud\"]\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/offres/{{offreId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "offres", "{{offreId}}"]
+                },
+                "description": "Updates offer metadata and replaces its tag set."
+              }
+            },
+            {
+              "name": "POST /api/offres/{{offreId}}/campaigns — Create campaign (201)",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const today = new Date();",
+                      "const start = new Date(today.getTime() + 86400000);",
+                      "const end = new Date(today.getTime() + 30 * 86400000);",
+                      "pm.collectionVariables.set('demoStartDate', start.toISOString().slice(0, 10));",
+                      "pm.collectionVariables.set('demoEndDate', end.toISOString().slice(0, 10));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201 Created', function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('CampaignResponse returned in DRAFT status', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.all.keys('id', 'name', 'startDate', 'endDate', 'budget', 'payoutModel', 'payoutValue', 'status');",
+                      "    pm.expect(json.status).to.eql('DRAFT');",
+                      "    pm.collectionVariables.set('campaignId', String(json.id));",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Summer Promo CPC\",\n  \"startDate\": \"{{demoStartDate}}\",\n  \"endDate\": \"{{demoEndDate}}\",\n  \"budget\": 2500.00,\n  \"payoutModel\": \"CPC\",\n  \"payoutValue\": 0.75\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/offres/{{offreId}}/campaigns",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "offres", "{{offreId}}", "campaigns"]
+                },
+                "description": "Creates a campaign under `{{offreId}}` with dynamic future dates."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Error Cases & Business Rules",
+          "description": "Auth (401), validation (400), not found (404), and offer/campaign business rules (409).",
+          "item": [
+            {
+              "name": "GET /api/offres — Unauthenticated request rejected (401)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 401 Unauthorized', function () {",
+                      "    pm.response.to.have.status(401);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/offres",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "offres"]
+                },
+                "description": "Unauthenticated request returns `401 Unauthorized`."
+              }
+            },
+            {
+              "name": "POST /api/offres — Validation error: invalid landingUrl & blank title (400)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400 Bad Request', function () {",
+                      "    pm.response.to.have.status(400);",
+                      "});",
+                      "pm.test('Errors map contains title and landingUrl', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json.errors).to.have.property('title');",
+                      "    pm.expect(json.errors).to.have.property('landingUrl');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"advertiserId\": {{advertiserId}},\n  \"title\": \"\",\n  \"landingUrl\": \"ftp://invalid-url.com\",\n  \"niche\": \"TECH\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/offres",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "offres"]
+                },
+                "description": "`@Pattern` on `landingUrl` (must start with `http://` or `https://`) and `@NotBlank` on `title` return `400 Bad Request`."
+              }
+            },
+            {
+              "name": "POST /api/offres — Advertiser not found (404)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 404 Not Found', function () {",
+                      "    pm.response.to.have.status(404);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"advertiserId\": 999999,\n  \"title\": \"Ghost Offer\",\n  \"landingUrl\": \"https://example.com\",\n  \"niche\": \"TECH\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/offres",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "offres"]
+                },
+                "description": "Cross-module `advertiserApi.getAdvertiserById(999999)` throws `ResourceNotFoundException` (`404`)."
+              }
+            },
+            {
+              "name": "POST /api/offres — Advertiser not ACTIVE (409)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409 Conflict', function () {",
+                      "    pm.response.to.have.status(409);",
+                      "});",
+                      "pm.test('Detail mentions advertiser is not ACTIVE', function () {",
+                      "    pm.expect(pm.response.json().detail).to.include('not ACTIVE');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"advertiserId\": {{demoAdvertiserId}},\n  \"title\": \"Suspended Advertiser Offer\",\n  \"landingUrl\": \"https://example.com\",\n  \"niche\": \"TECH\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/offres",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "offres"]
+                },
+                "description": "Only `ACTIVE` advertisers may create offers (`demoAdvertiserId` is `SUSPENDED` after the demo, returning `409 Conflict`)."
+              }
+            },
+            {
+              "name": "GET /api/offres/999999 — Offer not found (404)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 404 Not Found', function () {",
+                      "    pm.response.to.have.status(404);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/offres/999999",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "offres", "999999"]
+                },
+                "description": "Missing offer returns `404 Not Found`."
+              }
+            },
+            {
+              "name": "PUT /api/offres/999999 — Update non-existent offer (404)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 404 Not Found', function () {",
+                      "    pm.response.to.have.status(404);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Missing Offer\",\n  \"landingUrl\": \"https://example.com\",\n  \"niche\": \"TECH\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/offres/999999",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "offres", "999999"]
+                },
+                "description": "Updating a missing offer returns `404 Not Found`."
+              }
+            },
+            {
+              "name": "POST /api/offres/{{offreId}}/campaigns — Validation error: non-positive budget (400)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400 Bad Request', function () {",
+                      "    pm.response.to.have.status(400);",
+                      "});",
+                      "pm.test('Errors map includes budget', function () {",
+                      "    pm.expect(pm.response.json().errors).to.have.property('budget');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Zero Budget\",\n  \"startDate\": \"{{demoStartDate}}\",\n  \"endDate\": \"{{demoEndDate}}\",\n  \"budget\": 0.00,\n  \"payoutModel\": \"CPC\",\n  \"payoutValue\": 0.50\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/offres/{{offreId}}/campaigns",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "offres", "{{offreId}}", "campaigns"]
+                },
+                "description": "`@DecimalMin(\"0.01\")` on `budget` returns `400 Bad Request`."
+              }
+            },
+            {
+              "name": "POST /api/offres/{{offreId}}/campaigns — Business rule: endDate not after startDate (409)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409 Conflict', function () {",
+                      "    pm.response.to.have.status(409);",
+                      "});",
+                      "pm.test('Detail explains date rule', function () {",
+                      "    pm.expect(pm.response.json().detail).to.include('end date must be strictly after start date');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Inverted Dates\",\n  \"startDate\": \"{{demoEndDate}}\",\n  \"endDate\": \"{{demoStartDate}}\",\n  \"budget\": 1000.00,\n  \"payoutModel\": \"CPC\",\n  \"payoutValue\": 0.50\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/offres/{{offreId}}/campaigns",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "offres", "{{offreId}}", "campaigns"]
+                },
+                "description": "`Campaign.validateDates` enforces `endDate.isAfter(startDate)` (`409 Conflict`)."
+              }
+            },
+            {
+              "name": "POST /api/offres/{{offreId}}/campaigns — Business rule: CPA_PERCENT > 100 (409)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409 Conflict', function () {",
+                      "    pm.response.to.have.status(409);",
+                      "});",
+                      "pm.test('Detail indicates invalid payout value', function () {",
+                      "    pm.expect(pm.response.json().detail).to.include('Invalid payout value');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Over 100 Percent\",\n  \"startDate\": \"{{demoStartDate}}\",\n  \"endDate\": \"{{demoEndDate}}\",\n  \"budget\": 1000.00,\n  \"payoutModel\": \"CPA_PERCENT\",\n  \"payoutValue\": 120.00\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/offres/{{offreId}}/campaigns",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "offres", "{{offreId}}", "campaigns"]
+                },
+                "description": "`PayoutModel.CPA_PERCENT` rejects values above 100 (`409 Conflict`)."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6. Campaigns",
+      "description": "Campaign listing and lifecycle state-machine endpoints under `/api/campaigns`.",
+      "item": [
+        {
+          "name": "Happy Paths",
+          "description": "List, filter, and perform valid `CampaignStatus` transitions (`DRAFT -> ACTIVE -> PAUSED -> ENDED`).",
+          "item": [
+            {
+              "name": "GET /api/campaigns — List all campaigns (200)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response is an array of campaigns', function () {",
+                      "    pm.expect(pm.response.json()).to.be.an('array');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/campaigns",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "campaigns"]
+                },
+                "description": "Lists all campaigns across offers."
+              }
+            },
+            {
+              "name": "GET /api/campaigns?status=ACTIVE — Filter campaigns by status (200)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('All returned campaigns are ACTIVE', function () {",
+                      "    const list = pm.response.json();",
+                      "    pm.expect(list).to.be.an('array');",
+                      "    list.forEach(c => pm.expect(c.status).to.eql('ACTIVE'));",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/campaigns?status=ACTIVE",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "campaigns"],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "ACTIVE"
+                    }
+                  ]
+                },
+                "description": "Filters campaigns by `CampaignStatus` (`DRAFT`, `ACTIVE`, `PAUSED`, `ENDED`)."
+              }
+            },
+            {
+              "name": "PATCH /api/campaigns/{{campaignId}}/status — Activate DRAFT campaign (204)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 204 No Content', function () {",
+                      "    pm.response.to.have.status(204);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"ACTIVE\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/campaigns/{{campaignId}}/status",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "campaigns", "{{campaignId}}", "status"]
+                },
+                "description": "Activates a `DRAFT` (or `PAUSED`) campaign and auto-pauses any other currently `ACTIVE` campaign on the same offer."
+              }
+            },
+            {
+              "name": "PATCH /api/campaigns/{{campaignId}}/status — Pause ACTIVE campaign (204)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 204 No Content', function () {",
+                      "    pm.response.to.have.status(204);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"PAUSED\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/campaigns/{{campaignId}}/status",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "campaigns", "{{campaignId}}", "status"]
+                },
+                "description": "Transitions `ACTIVE -> PAUSED`."
+              }
+            },
+            {
+              "name": "PATCH /api/campaigns/{{campaignId}}/status — End campaign (204)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 204 No Content', function () {",
+                      "    pm.response.to.have.status(204);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"ENDED\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/campaigns/{{campaignId}}/status",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "campaigns", "{{campaignId}}", "status"]
+                },
+                "description": "Transitions `ACTIVE` or `PAUSED` to terminal state `ENDED`."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Error Cases & Business Rules",
+          "description": "Auth (401), validation (400), missing campaign (404), and invalid state transitions (409).",
+          "item": [
+            {
+              "name": "GET /api/campaigns — Unauthenticated request rejected (401)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 401 Unauthorized', function () {",
+                      "    pm.response.to.have.status(401);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/campaigns",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "campaigns"]
+                },
+                "description": "Unauthenticated request returns `401 Unauthorized`."
+              }
+            },
+            {
+              "name": "PATCH /api/campaigns/{{campaignId}}/status — Validation error: null status (400)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400 Bad Request', function () {",
+                      "    pm.response.to.have.status(400);",
+                      "});",
+                      "pm.test('Errors map includes status', function () {",
+                      "    pm.expect(pm.response.json().errors).to.have.property('status');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/campaigns/{{campaignId}}/status",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "campaigns", "{{campaignId}}", "status"]
+                },
+                "description": "`@NotNull status` violation returns `400 Bad Request`."
+              }
+            },
+            {
+              "name": "PATCH /api/campaigns/999999/status — Campaign not found (404)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 404 Not Found', function () {",
+                      "    pm.response.to.have.status(404);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"ACTIVE\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/campaigns/999999/status",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "campaigns", "999999", "status"]
+                },
+                "description": "Missing campaign returns `404 Not Found`."
+              }
+            },
+            {
+              "name": "PATCH /api/campaigns/{{campaignId}}/status — Invalid transition ENDED -> ACTIVE (409)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409 Conflict', function () {",
+                      "    pm.response.to.have.status(409);",
+                      "});",
+                      "pm.test('Detail explains disallowed transition', function () {",
+                      "    pm.expect(pm.response.json().detail).to.include('Cannot transition campaign');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"ACTIVE\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/campaigns/{{campaignId}}/status",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "campaigns", "{{campaignId}}", "status"]
+                },
+                "description": "Assumes `{{campaignId}}` is `ENDED` (or `DRAFT` transitioning to `PAUSED`); `CampaignStatus.canTransitionTo` rejects it with `409 Conflict`."
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

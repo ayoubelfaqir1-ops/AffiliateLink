@@ -2,6 +2,8 @@ package ma.youcode.affiliatelink.security.controller;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import ma.youcode.affiliatelink.security.dto.AuthResponse;
+import ma.youcode.affiliatelink.security.dto.LoginRequest;
 import ma.youcode.affiliatelink.security.dto.RegisterAdvertiserRequest;
 import ma.youcode.affiliatelink.security.dto.RegisterPublisherRequest;
 import ma.youcode.affiliatelink.security.dto.RegisterResponse;
@@ -34,5 +36,12 @@ public class AuthController {
     ) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(authService.registerPublisher(request));
+    }
+
+    @PostMapping("/login")
+    public ResponseEntity<AuthResponse> login(
+            @Valid @RequestBody LoginRequest request
+    ) {
+        return ResponseEntity.ok(authService.login(request));
     }
 }
