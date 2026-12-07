@@ -239,4 +239,42 @@ class AuthControllerTest {
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isNotFound());
     }
+
+    @Test
+    @DisplayName("POST /api/auth/refresh - Should return 200 with rotated tokens")
+    void shouldRefreshAndReturnNewTokens() throws Exception {
+        AuthResponse response = new AuthResponse("new-jwt", "new-refresh-uuid", "Bearer", 900L);
+        when(authService.refresh(any())).thenReturn(response);
+
+        String body = """
+                {
+                  "refreshToken": "old-refresh-uuid"
+                }
+                """;
+
+        mockMvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").value("new-jwt"))
+                .andExpect(jsonPath("$.refreshToken").value("new-refresh-uuid"));
+    }
+
+    @Test
+    @DisplayName("POST /api/auth/refresh - Should return 401 when refresh token is invalid/revoked/expired")
+    void shouldReturn401WhenRefreshInvalid() throws Exception {
+        when(authService.refresh(any())).thenThrow(new BadCredentialsException("Invalid refresh token"));
+
+        String body = """
+                {
+                  "refreshToken": "revoked-uuid"
+                }
+                """;
+
+        mockMvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.detail").value("Invalid email or password"));
+    }
 }

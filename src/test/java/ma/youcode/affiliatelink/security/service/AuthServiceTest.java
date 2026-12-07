@@ -12,6 +12,7 @@ import ma.youcode.affiliatelink.profile.api.RegisteredProfileDto;
 import ma.youcode.affiliatelink.security.JwtProperties;
 import ma.youcode.affiliatelink.security.dto.AuthResponse;
 import ma.youcode.affiliatelink.security.dto.LoginRequest;
+import ma.youcode.affiliatelink.security.dto.RefreshTokenRequest;
 import ma.youcode.affiliatelink.security.dto.RegisterAdvertiserRequest;
 import ma.youcode.affiliatelink.security.dto.RegisterPublisherRequest;
 import ma.youcode.affiliatelink.security.dto.RegisterResponse;
@@ -25,6 +26,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.LockedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -182,5 +184,67 @@ class AuthServiceTest {
                 .isInstanceOf(LockedException.class);
 
         verifyNoInteractions(refreshTokenRepository, jwtService);
+    }
+
+    @Test
+    @DisplayName("refresh - Should revoke old token, rotate, and return new AuthResponse")
+    void shouldRotateRefreshTokenWhenValid() {
+        RefreshToken existing = new RefreshToken("old-refresh-token", 2L, LocalDateTime.now().plusDays(7));
+        ProfileAuthDto profile = new ProfileAuthDto(2L, "sara@example.com", "$2a$10$hash", Role.PUBLISHER, "ACTIVE");
+
+        when(refreshTokenRepository.findByToken("old-refresh-token")).thenReturn(Optional.of(existing));
+        when(profileAuthApi.findById(2L)).thenReturn(Optional.of(profile));
+        when(jwtService.generateAccessToken(2L, "sara@example.com", Role.PUBLISHER)).thenReturn("new-jwt-token");
+        when(jwtService.getAccessExpirationSeconds()).thenReturn(900L);
+        when(jwtProperties.refreshExpirationMs()).thenReturn(604_800_000L);
+
+        AuthResponse response = authService.refresh(new RefreshTokenRequest("old-refresh-token"));
+
+        assertThat(existing.isRevoked()).isTrue();
+        assertThat(response.accessToken()).isEqualTo("new-jwt-token");
+        assertThat(response.refreshToken()).isNotEqualTo("old-refresh-token");
+        verify(refreshTokenRepository).save(any(RefreshToken.class));
+    }
+
+    @Test
+    @DisplayName("refresh - Should reject expired refresh token with BadCredentialsException")
+    void shouldRejectExpiredRefreshToken() {
+        RefreshToken expired = new RefreshToken("expired-token", 2L, LocalDateTime.now().minusMinutes(1));
+        when(refreshTokenRepository.findByToken("expired-token")).thenReturn(Optional.of(expired));
+
+        assertThatThrownBy(() -> authService.refresh(new RefreshTokenRequest("expired-token")))
+                .isInstanceOf(BadCredentialsException.class);
+
+        verifyNoInteractions(jwtService);
+    }
+
+    @Test
+    @DisplayName("refresh - Should revoke all active tokens when revoked refresh token is replayed")
+    void shouldRevokeAllTokensWhenRevokedTokenReplayed() {
+        RefreshToken revoked = new RefreshToken("reused-token", 2L, LocalDateTime.now().plusDays(7));
+        revoked.revoke();
+        when(refreshTokenRepository.findByToken("reused-token")).thenReturn(Optional.of(revoked));
+
+        assertThatThrownBy(() -> authService.refresh(new RefreshTokenRequest("reused-token")))
+                .isInstanceOf(BadCredentialsException.class);
+
+        verify(refreshTokenRepository).revokeAllActiveByProfileId(2L);
+        verifyNoInteractions(jwtService);
+    }
+
+    @Test
+    @DisplayName("refresh - Should reject and revoke all tokens when profile is suspended")
+    void shouldRejectRefreshWhenProfileSuspended() {
+        RefreshToken existing = new RefreshToken("valid-token", 2L, LocalDateTime.now().plusDays(7));
+        ProfileAuthDto suspended = new ProfileAuthDto(2L, "sara@example.com", "$2a$10$hash", Role.PUBLISHER, "SUSPENDED");
+
+        when(refreshTokenRepository.findByToken("valid-token")).thenReturn(Optional.of(existing));
+        when(profileAuthApi.findById(2L)).thenReturn(Optional.of(suspended));
+
+        assertThatThrownBy(() -> authService.refresh(new RefreshTokenRequest("valid-token")))
+                .isInstanceOf(LockedException.class);
+
+        verify(refreshTokenRepository).revokeAllActiveByProfileId(2L);
+        verifyNoInteractions(jwtService);
     }
 }

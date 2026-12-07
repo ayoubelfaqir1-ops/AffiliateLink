@@ -11,6 +11,7 @@ import ma.youcode.affiliatelink.profile.api.RegisteredProfileDto;
 import ma.youcode.affiliatelink.security.JwtProperties;
 import ma.youcode.affiliatelink.security.dto.AuthResponse;
 import ma.youcode.affiliatelink.security.dto.LoginRequest;
+import ma.youcode.affiliatelink.security.dto.RefreshTokenRequest;
 import ma.youcode.affiliatelink.security.dto.RegisterAdvertiserRequest;
 import ma.youcode.affiliatelink.security.dto.RegisterPublisherRequest;
 import ma.youcode.affiliatelink.security.dto.RegisterResponse;
@@ -18,7 +19,9 @@ import ma.youcode.affiliatelink.security.entity.RefreshToken;
 import ma.youcode.affiliatelink.security.repository.RefreshTokenRepository;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.LockedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -83,12 +86,43 @@ public class AuthService {
         ProfileAuthDto profile = profileAuthApi.findByEmail(request.email())
                 .orElseThrow(() -> new BadCredentialsException("Invalid credentials"));
 
+        log.info("Authenticated profile id={} role={}", profile.id(), profile.role());
+        return issueTokens(profile);
+    }
+
+    @Transactional(noRollbackFor = AuthenticationException.class)
+    public AuthResponse refresh(RefreshTokenRequest request) {
+        RefreshToken existing = refreshTokenRepository.findByToken(request.refreshToken())
+                .orElseThrow(() -> new BadCredentialsException("Invalid refresh token"));
+
+        if (existing.isRevoked()) {
+            refreshTokenRepository.revokeAllActiveByProfileId(existing.getProfileId());
+            throw new BadCredentialsException("Refresh token has been revoked");
+        }
+
+        if (existing.isExpired()) {
+            throw new BadCredentialsException("Refresh token has expired");
+        }
+
+        ProfileAuthDto profile = profileAuthApi.findById(existing.getProfileId())
+                .orElseThrow(() -> new BadCredentialsException("Invalid refresh token"));
+
+        if ("SUSPENDED".equals(profile.status())) {
+            refreshTokenRepository.revokeAllActiveByProfileId(profile.id());
+            throw new LockedException("Account is suspended");
+        }
+
+        existing.revoke();
+        log.info("Refreshed session for profile id={} role={}", profile.id(), profile.role());
+        return issueTokens(profile);
+    }
+
+    private AuthResponse issueTokens(ProfileAuthDto profile) {
         String accessToken = jwtService.generateAccessToken(profile.id(), profile.email(), profile.role());
         String refreshTokenValue = UUID.randomUUID().toString();
         LocalDateTime expiresAt = LocalDateTime.now().plus(Duration.ofMillis(jwtProperties.refreshExpirationMs()));
 
         refreshTokenRepository.save(new RefreshToken(refreshTokenValue, profile.id(), expiresAt));
-        log.info("Authenticated profile id={} role={}", profile.id(), profile.role());
 
         return new AuthResponse(
                 accessToken,
