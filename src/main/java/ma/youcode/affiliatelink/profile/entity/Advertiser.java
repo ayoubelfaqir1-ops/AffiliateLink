@@ -6,6 +6,7 @@ import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import ma.youcode.affiliatelink.common.enums.Role;
 
 @Entity
 @Table(name = "profile_advertisers")
@@ -23,7 +24,7 @@ public class Advertiser extends Profile {
     private String website;
 
     public Advertiser(String email, String companyName, String sector, String website) {
-        super(email);
+        super(email, Role.ADVERTISER);
         this.companyName = companyName;
         this.sector = sector;
         this.website = website;

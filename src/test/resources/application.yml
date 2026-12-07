@@ -4,3 +4,8 @@
 spring:
   jpa:
     open-in-view: false
+
+jwt:
+  secret: "test-only-jwt-secret-key-with-at-least-256-bits-for-hs256"
+  access-expiration-ms: 900000
+  refresh-expiration-ms: 604800000
