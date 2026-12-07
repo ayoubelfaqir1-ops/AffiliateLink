@@ -247,4 +247,30 @@ class AuthServiceTest {
         verify(refreshTokenRepository).revokeAllActiveByProfileId(2L);
         verifyNoInteractions(jwtService);
     }
+
+    @Test
+    @DisplayName("logout - Should revoke active refresh token")
+    void shouldRevokeTokenOnLogout() {
+        RefreshToken active = new RefreshToken("active-token", 2L, LocalDateTime.now().plusDays(7));
+        when(refreshTokenRepository.findByToken("active-token")).thenReturn(Optional.of(active));
+
+        authService.logout(new RefreshTokenRequest("active-token"));
+
+        assertThat(active.isRevoked()).isTrue();
+    }
+
+    @Test
+    @DisplayName("logout - Should be idempotent when token is already revoked or missing (no 500)")
+    void shouldBeIdempotentWhenTokenAlreadyRevokedOrMissing() {
+        RefreshToken alreadyRevoked = new RefreshToken("revoked-token", 2L, LocalDateTime.now().plusDays(7));
+        alreadyRevoked.revoke();
+
+        when(refreshTokenRepository.findByToken("revoked-token")).thenReturn(Optional.of(alreadyRevoked));
+        when(refreshTokenRepository.findByToken("unknown-token")).thenReturn(Optional.empty());
+
+        authService.logout(new RefreshTokenRequest("revoked-token"));
+        authService.logout(new RefreshTokenRequest("unknown-token"));
+
+        assertThat(alreadyRevoked.isRevoked()).isTrue();
+    }
 }

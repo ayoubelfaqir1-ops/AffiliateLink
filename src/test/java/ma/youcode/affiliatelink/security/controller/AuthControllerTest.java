@@ -277,4 +277,34 @@ class AuthControllerTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.detail").value("Invalid email or password"));
     }
+
+    @Test
+    @DisplayName("POST /api/auth/logout - Should return 204 No Content")
+    void shouldLogoutAndReturn204() throws Exception {
+        String body = """
+                {
+                  "refreshToken": "active-refresh-uuid"
+                }
+                """;
+
+        mockMvc.perform(post("/api/auth/logout")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    @DisplayName("POST /api/auth/logout - Should return 400 when refreshToken is blank")
+    void shouldReturn400WhenLogoutTokenBlank() throws Exception {
+        String body = """
+                {
+                  "refreshToken": ""
+                }
+                """;
+
+        mockMvc.perform(post("/api/auth/logout")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest());
+    }
 }

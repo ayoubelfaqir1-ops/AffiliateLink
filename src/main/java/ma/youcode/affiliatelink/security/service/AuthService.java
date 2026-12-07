@@ -117,6 +117,17 @@ public class AuthService {
         return issueTokens(profile);
     }
 
+    @Transactional
+    public void logout(RefreshTokenRequest request) {
+        refreshTokenRepository.findByToken(request.refreshToken())
+                .ifPresent(token -> {
+                    if (!token.isRevoked()) {
+                        token.revoke();
+                        log.info("Logged out profile id={}", token.getProfileId());
+                    }
+                });
+    }
+
     private AuthResponse issueTokens(ProfileAuthDto profile) {
         String accessToken = jwtService.generateAccessToken(profile.id(), profile.email(), profile.role());
         String refreshTokenValue = UUID.randomUUID().toString();
