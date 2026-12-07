@@ -10,8 +10,6 @@ import java.util.Set;
 
 
 public record CreateOffreRequest(
-    @NotNull(message = "Advertiser ID is required")
-    Long advertiserId,
 
     @NotBlank(message = "Title is required")
     @Size(max = 150, message = "Title must not exceed 150 characters")

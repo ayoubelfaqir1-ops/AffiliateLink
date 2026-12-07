@@ -2,6 +2,7 @@ package ma.youcode.affiliatelink.security;
 
 import ma.youcode.affiliatelink.common.enums.Niche;
 import ma.youcode.affiliatelink.common.enums.Role;
+import ma.youcode.affiliatelink.common.security.AuthenticatedUser;
 import ma.youcode.affiliatelink.offer.controller.OffreController;
 import ma.youcode.affiliatelink.offer.dto.OffreResponse;
 import ma.youcode.affiliatelink.offer.service.OffreService;
@@ -14,7 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
-import org.springframework.security.core.userdetails.User;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -25,9 +26,14 @@ import java.util.List;
 import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest({OffreController.class, ProfileController.class})
@@ -68,12 +74,13 @@ class RoleAccessTest {
             """;
 
     private String tokenFor(String email, Role role) {
-        UserDetails user = User.withUsername(email)
-                .password("encoded")
-                .roles(role.name())
-                .build();
+        return tokenFor(1L, email, role);
+    }
+
+    private String tokenFor(Long id, String email, Role role) {
+        UserDetails user = new AuthenticatedUser(id, email, "encoded", role, true);
         when(userDetailsService.loadUserByUsername(email)).thenReturn(user);
-        return jwtService.generateAccessToken(1L, email, role);
+        return jwtService.generateAccessToken(id, email, role);
     }
 
     @Test
@@ -98,11 +105,11 @@ class RoleAccessTest {
     }
 
     @Test
-    @DisplayName("POST /api/offres as ADVERTISER - Should return 201 Created")
+    @DisplayName("POST /api/offres as ADVERTISER - Should return 201 Created using token advertiserId")
     void shouldAllowAdvertiserToCreateOffre() throws Exception {
-        String token = tokenFor("adv@example.com", Role.ADVERTISER);
-        when(offreService.create(any())).thenReturn(new OffreResponse(
-                10L, 1L, "Summer Tech Deal", "Promo offer",
+        String token = tokenFor(42L, "adv@example.com", Role.ADVERTISER);
+        when(offreService.create(any(), eq(42L))).thenReturn(new OffreResponse(
+                10L, 42L, "Summer Tech Deal", "Promo offer",
                 "https://example.com/deal", Niche.TECH, LocalDateTime.now(), Set.of("tech"), List.of()
         ));
 
@@ -111,6 +118,34 @@ class RoleAccessTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(VALID_OFFRE_JSON))
                 .andExpect(status().isCreated());
+
+        verify(offreService).create(any(), eq(42L));
+    }
+
+    @Test
+    @DisplayName("PUT /api/offres/10 as another ADVERTISER - Should return 403 Forbidden")
+    void shouldReturn403WhenOtherAdvertiserUpdatesOffre() throws Exception {
+        String token = tokenFor(99L, "other@example.com", Role.ADVERTISER);
+        when(offreService.updateOffre(eq(10L), any(), eq(99L)))
+                .thenThrow(new AccessDeniedException("You do not own this offer"));
+
+        mockMvc.perform(put("/api/offres/10")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_OFFRE_JSON))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("DELETE /api/offres/10 as another ADVERTISER - Should return 403 Forbidden")
+    void shouldReturn403WhenOtherAdvertiserDeletesOffre() throws Exception {
+        String token = tokenFor(99L, "other@example.com", Role.ADVERTISER);
+        doThrow(new AccessDeniedException("You do not own this offer"))
+                .when(offreService).deleteOffre(10L, 99L);
+
+        mockMvc.perform(delete("/api/offres/10")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isForbidden());
     }
 
     @Test

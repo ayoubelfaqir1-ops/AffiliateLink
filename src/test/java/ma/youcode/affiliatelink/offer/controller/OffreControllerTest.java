@@ -1,11 +1,14 @@
 package ma.youcode.affiliatelink.offer.controller;
 
 import ma.youcode.affiliatelink.common.enums.Niche;
+import ma.youcode.affiliatelink.common.enums.Role;
 import ma.youcode.affiliatelink.common.exception.ResourceNotFoundException;
+import ma.youcode.affiliatelink.common.security.AuthenticatedUser;
 import ma.youcode.affiliatelink.offer.dto.*;
 import ma.youcode.affiliatelink.offer.entity.enums.CampaignStatus;
 import ma.youcode.affiliatelink.offer.entity.enums.PayoutModel;
 import ma.youcode.affiliatelink.offer.service.OffreService;
+import ma.youcode.affiliatelink.security.service.JwtService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,6 +16,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -26,6 +30,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -34,11 +40,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @DisplayName("Offer Module: OffreController Web Slice Tests (@WebMvcTest)")
 class OffreControllerTest {
 
+    private static final AuthenticatedUser ADVERTISER_USER =
+            new AuthenticatedUser(1L, "adv@example.com", "encoded", Role.ADVERTISER, true);
+
     @Autowired
     private MockMvc mockMvc;
 
     @MockitoBean
     private OffreService offreService;
+
+    @MockitoBean
+    private JwtService jwtService;
+
+    @MockitoBean
+    private UserDetailsService userDetailsService;
 
     @Test
     @DisplayName("POST /api/offres - Should return 201 Created when payload is valid")
@@ -50,11 +65,10 @@ class OffreControllerTest {
                 LocalDateTime.now(), Set.of("tech", "deals"), List.of()
         );
 
-        when(offreService.create(any(CreateOffreRequest.class))).thenReturn(response);
+        when(offreService.create(any(CreateOffreRequest.class), eq(1L))).thenReturn(response);
 
         String jsonPayload = """
                 {
-                    "advertiserId": 1,
                     "title": "Winter Discount",
                     "description": "Description",
                     "landingUrl": "https://store.example.com",
@@ -65,6 +79,8 @@ class OffreControllerTest {
 
         // WHEN & THEN
         mockMvc.perform(post("/api/offres")
+                        .with(user(ADVERTISER_USER))
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(jsonPayload))
                 .andExpect(status().isCreated())
@@ -73,7 +89,7 @@ class OffreControllerTest {
                 .andExpect(jsonPath("$.landingUrl").value("https://store.example.com"))
                 .andExpect(jsonPath("$.niche").value("TECH"));
 
-        verify(offreService).create(any(CreateOffreRequest.class));
+        verify(offreService).create(any(CreateOffreRequest.class), eq(1L));
     }
 
     @Test
@@ -82,7 +98,6 @@ class OffreControllerTest {
         // GIVEN: Missing required fields
         String invalidPayload = """
                 {
-                    "advertiserId": null,
                     "title": "",
                     "landingUrl": "not-a-valid-url"
                 }
@@ -90,11 +105,12 @@ class OffreControllerTest {
 
         // WHEN & THEN
         mockMvc.perform(post("/api/offres")
+                        .with(user(ADVERTISER_USER))
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(invalidPayload))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("Validation failed for one or more fields"))
-                .andExpect(jsonPath("$.errors.advertiserId").exists())
                 .andExpect(jsonPath("$.errors.title").exists())
                 .andExpect(jsonPath("$.errors.landingUrl").exists())
                 .andExpect(jsonPath("$.errors.niche").exists());
@@ -113,7 +129,7 @@ class OffreControllerTest {
         when(offreService.getOffreById(1L)).thenReturn(response);
 
         // WHEN & THEN
-        mockMvc.perform(get("/api/offres/1"))
+        mockMvc.perform(get("/api/offres/1").with(user(ADVERTISER_USER)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.title").value("Winter Discount"));
@@ -129,7 +145,7 @@ class OffreControllerTest {
                 .thenThrow(new ResourceNotFoundException("Offre not found with id: 999"));
 
         // WHEN & THEN
-        mockMvc.perform(get("/api/offres/999"))
+        mockMvc.perform(get("/api/offres/999").with(user(ADVERTISER_USER)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.detail").value("Offre not found with id: 999"));
 
@@ -150,7 +166,7 @@ class OffreControllerTest {
                 .thenReturn(new PageImpl<>(List.of(response)));
 
         // WHEN & THEN
-        mockMvc.perform(get("/api/offres"))
+        mockMvc.perform(get("/api/offres").with(user(ADVERTISER_USER)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.length()").value(1))
                 .andExpect(jsonPath("$.content[0].id").value(1))
@@ -168,7 +184,7 @@ class OffreControllerTest {
                 new BigDecimal("1000.00"), PayoutModel.CPA_FIXED, new BigDecimal("10.00"), CampaignStatus.ACTIVE
         );
 
-        when(offreService.createCampaign(eq(1L), any(CreateCampaignRequest.class))).thenReturn(campaignResponse);
+        when(offreService.createCampaign(eq(1L), any(CreateCampaignRequest.class), eq(1L))).thenReturn(campaignResponse);
 
         String jsonPayload = """
                 {
@@ -183,6 +199,8 @@ class OffreControllerTest {
 
         // WHEN & THEN
         mockMvc.perform(post("/api/offres/1/campaigns")
+                        .with(user(ADVERTISER_USER))
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(jsonPayload))
                 .andExpect(status().isCreated())
@@ -190,6 +208,6 @@ class OffreControllerTest {
                 .andExpect(jsonPath("$.name").value("Winter Promo"))
                 .andExpect(jsonPath("$.budget").value(1000.00));
 
-        verify(offreService).createCampaign(eq(1L), any(CreateCampaignRequest.class));
+        verify(offreService).createCampaign(eq(1L), any(CreateCampaignRequest.class), eq(1L));
     }
 }

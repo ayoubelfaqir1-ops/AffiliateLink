@@ -67,7 +67,6 @@ class OfferIntegrationTest extends AbstractPostgresContainerTest {
         Long advertiserId = createActiveAdvertiser("active.adv@tech.com", "Active Adv Corp");
 
         CreateOffreRequest offerRequest = new CreateOffreRequest(
-                advertiserId,
                 "Cyber Monday Special",
                 "Best cloud hosting deals",
                 "https://cloud.example.com",
@@ -76,7 +75,7 @@ class OfferIntegrationTest extends AbstractPostgresContainerTest {
         );
 
         // WHEN: Create offer via OffreService
-        OffreResponse offerResponse = offreService.create(offerRequest);
+        OffreResponse offerResponse = offreService.create(offerRequest, advertiserId);
 
         // THEN: Offer is persisted with generated ID and mapped DTO
         assertThat(offerResponse.id()).isNotNull();
@@ -94,7 +93,7 @@ class OfferIntegrationTest extends AbstractPostgresContainerTest {
                 new BigDecimal("25.00")
         );
 
-        CampaignResponse campaignResponse = offreService.createCampaign(offerResponse.id(), campaignRequest);
+        CampaignResponse campaignResponse = offreService.createCampaign(offerResponse.id(), campaignRequest, advertiserId);
 
         // THEN: Campaign is created in DRAFT status
         assertThat(campaignResponse.id()).isNotNull();
@@ -111,7 +110,6 @@ class OfferIntegrationTest extends AbstractPostgresContainerTest {
         );
 
         CreateOffreRequest request = new CreateOffreRequest(
-                pendingAdv.id(),
                 "Invalid Offer",
                 "This should fail",
                 "https://example.com",
@@ -120,7 +118,7 @@ class OfferIntegrationTest extends AbstractPostgresContainerTest {
         );
 
         // WHEN & THEN: OffreService checks AdvertiserApi and rejects with BusinessRuleException
-        assertThatThrownBy(() -> offreService.create(request))
+        assertThatThrownBy(() -> offreService.create(request, pendingAdv.id()))
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessageContaining("is not ACTIVE");
     }
@@ -131,13 +129,12 @@ class OfferIntegrationTest extends AbstractPostgresContainerTest {
         // GIVEN: An active advertiser and an offer
         Long advertiserId = createActiveAdvertiser("autopilot@brand.com", "Auto Brand");
         OffreResponse offer = offreService.create(new CreateOffreRequest(
-                advertiserId,
                 "Multi Campaign Offer",
                 "Test Auto Pause",
                 "https://example.com",
                 Niche.LIFESTYLE,
                 Set.of()
-        ));
+        ), advertiserId);
 
         // Create Campaign 1 and activate it
         CampaignResponse campaign1 = offreService.createCampaign(offer.id(), new CreateCampaignRequest(
@@ -147,7 +144,7 @@ class OfferIntegrationTest extends AbstractPostgresContainerTest {
                 new BigDecimal("1000.00"),
                 PayoutModel.CPC,
                 new BigDecimal("1.00")
-        ));
+        ), advertiserId);
         campaignService.updateStatus(campaign1.id(), new UpdateCampaignStatusRequest(CampaignStatus.ACTIVE));
 
         // Create Campaign 2 (starts in DRAFT)
@@ -158,7 +155,7 @@ class OfferIntegrationTest extends AbstractPostgresContainerTest {
                 new BigDecimal("2000.00"),
                 PayoutModel.CPC,
                 new BigDecimal("2.00")
-        ));
+        ), advertiserId);
 
         // WHEN: Activate Campaign 2
         CampaignResponse activatedCampaign2 = campaignService.updateStatus(

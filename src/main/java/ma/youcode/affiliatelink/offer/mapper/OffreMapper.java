@@ -13,10 +13,11 @@ public interface OffreMapper {
     OffreResponse toResponse(Offre offre);
 
     @Mapping(target = "id", ignore = true)
+    @Mapping(target = "advertiserId", source = "advertiserId")
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "campaigns", ignore = true)
     @Mapping(target = "tags", ignore = true)
-    Offre toEntity(CreateOffreRequest request);
+    Offre toEntity(CreateOffreRequest request, Long advertiserId);
 
     default String mapTag(Tag tag) {
         return tag != null ? tag.getName() : null;
