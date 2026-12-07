@@ -696,6 +696,90 @@
                 },
                 "description": "Authenticates a registered user (run after Register Advertiser) and stores `authToken` and `refreshToken` in collection variables."
               }
+            },
+            {
+              "name": "POST /api/auth/refresh — Refresh & rotate tokens (200)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Tokens rotated and stored', function () {",
+                      "    const json = pm.response.json();",
+                      "    const oldRefresh = pm.collectionVariables.get('refreshToken');",
+                      "    pm.expect(json).to.have.all.keys('accessToken', 'refreshToken', 'tokenType', 'expiresIn');",
+                      "    pm.expect(json.refreshToken).to.not.eql(oldRefresh);",
+                      "    pm.collectionVariables.set('authToken', json.accessToken);",
+                      "    pm.collectionVariables.set('refreshToken', json.refreshToken);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/refresh",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "auth", "refresh"]
+                },
+                "description": "Exchanges `{{refreshToken}}` for a new `accessToken` and rotated `refreshToken` (revoking the old one)."
+              }
+            },
+            {
+              "name": "POST /api/auth/logout — Logout & revoke refresh token (204)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 204 No Content', function () {",
+                      "    pm.response.to.have.status(204);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/logout",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "auth", "logout"]
+                },
+                "description": "Revokes `{{refreshToken}}` in PostgreSQL so it can no longer be used on `/api/auth/refresh`."
+              }
             }
           ]
         },
@@ -914,6 +998,152 @@
                   "path": ["api", "auth", "login"]
                 },
                 "description": "Triggers Bean Validation (`@Email`, `@NotBlank`) on `LoginRequest` and returns `400 Bad Request`."
+              }
+            },
+            {
+              "name": "POST /api/auth/refresh — Revoked or invalid refresh token (401)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 401 Unauthorized', function () {",
+                      "    pm.response.to.have.status(401);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/refresh",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "auth", "refresh"]
+                },
+                "description": "Run after Logout (or with a rotated/invalid token) to verify `401 Unauthorized`."
+              }
+            },
+            {
+              "name": "POST /api/auth/logout — Idempotent logout on revoked token (204)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 204 No Content (no 500)', function () {",
+                      "    pm.response.to.have.status(204);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/logout",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "auth", "logout"]
+                },
+                "description": "Verifies calling `/api/auth/logout` twice with the same token succeeds cleanly (`204`, no `500`)."
+              }
+            },
+            {
+              "name": "PATCH /api/admin/profiles/{{advertiserId}}/status — Non-ADMIN forbidden (403)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 403 Forbidden', function () {",
+                      "    pm.response.to.have.status(403);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"SUSPENDED\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/profiles/{{advertiserId}}/status",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "admin", "profiles", "{{advertiserId}}", "status"]
+                },
+                "description": "Run with an ADVERTISER or PUBLISHER `{{authToken}}` to verify `/api/admin/**` returns `403 Forbidden`."
+              }
+            },
+            {
+              "name": "POST /api/offres — PUBLISHER forbidden (403)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 403 Forbidden', function () {",
+                      "    pm.response.to.have.status(403);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"advertiserId\": {{advertiserId}},\n  \"title\": \"Unauthorized Offer\",\n  \"description\": \"Should be rejected for PUBLISHER\",\n  \"landingUrl\": \"https://example.com/offer\",\n  \"niche\": \"TECH\",\n  \"tags\": [\"tech\"]\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/offres",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "offres"]
+                },
+                "description": "Run with a PUBLISHER `{{authToken}}` to verify `POST /api/offres` returns `403 Forbidden`."
               }
             }
           ]
