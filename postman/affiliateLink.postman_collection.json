@@ -279,7 +279,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"advertiserId\": {{demoAdvertiserId}},\n  \"title\": \"Cloud Analytics Pro\",\n  \"description\": \"Annual SaaS subscription affiliate offer\",\n  \"landingUrl\": \"https://demotech.example.com/analytics\",\n  \"niche\": \"TECH\",\n  \"tags\": [\"SaaS\", \"Analytics\"]\n}"
+              "raw": "{\n  \"title\": \"Cloud Analytics Pro\",\n  \"description\": \"Annual SaaS subscription affiliate offer\",\n  \"landingUrl\": \"https://demotech.example.com/analytics\",\n  \"niche\": \"TECH\",\n  \"tags\": [\"SaaS\", \"Analytics\"]\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/offres",
@@ -1988,14 +1988,14 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"advertiserId\": {{advertiserId}},\n  \"title\": \"Summer Hosting Deal\",\n  \"description\": \"50% off managed cloud hosting\",\n  \"landingUrl\": \"https://maghrebcloud.example.com/summer\",\n  \"niche\": \"TECH\",\n  \"tags\": [\"Cloud\", \"Hosting\"]\n}"
+                  "raw": "{\n  \"title\": \"Summer Hosting Deal\",\n  \"description\": \"50% off managed cloud hosting\",\n  \"landingUrl\": \"https://maghrebcloud.example.com/summer\",\n  \"niche\": \"TECH\",\n  \"tags\": [\"Cloud\", \"Hosting\"]\n}"
                 },
                 "url": {
                   "raw": "{{baseUrl}}/api/offres",
                   "host": ["{{baseUrl}}"],
                   "path": ["api", "offres"]
                 },
-                "description": "Creates an offer for an `ACTIVE` advertiser."
+                "description": "Creates an offer for the authenticated `ACTIVE` advertiser (ID derived from the JWT, never the body)."
               }
             },
             {
@@ -2178,6 +2178,32 @@
                 },
                 "description": "Creates a campaign under `{{offreId}}` with dynamic future dates."
               }
+            },
+            {
+              "name": "DELETE /api/offres/{{offreId}} — Delete own offer (204)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 204 No Content', function () {",
+                      "    pm.response.to.have.status(204);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/offres/{{offreId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "offres", "{{offreId}}"]
+                },
+                "description": "Deletes an offer owned by the authenticated `ADVERTISER`."
+              }
             }
           ]
         },
@@ -2255,22 +2281,22 @@
               }
             },
             {
-              "name": "POST /api/offres — Advertiser not found (404)",
+              "name": "PUT /api/offres/{{offreId}} — Another ADVERTISER forbidden (403)",
               "event": [
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test('Status is 404 Not Found', function () {",
-                      "    pm.response.to.have.status(404);",
+                      "pm.test('Status is 403 Forbidden', function () {",
+                      "    pm.response.to.have.status(403);",
                       "});"
                     ]
                   }
                 }
               ],
               "request": {
-                "method": "POST",
+                "method": "PUT",
                 "header": [
                   {
                     "key": "Content-Type",
@@ -2279,14 +2305,40 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"advertiserId\": 999999,\n  \"title\": \"Ghost Offer\",\n  \"landingUrl\": \"https://example.com\",\n  \"niche\": \"TECH\"\n}"
+                  "raw": "{\n  \"title\": \"Hijacked Offer\",\n  \"description\": \"Attempted update by another advertiser\",\n  \"landingUrl\": \"https://example.com\",\n  \"niche\": \"TECH\",\n  \"tags\": [\"tech\"]\n}"
                 },
                 "url": {
-                  "raw": "{{baseUrl}}/api/offres",
+                  "raw": "{{baseUrl}}/api/offres/{{offreId}}",
                   "host": ["{{baseUrl}}"],
-                  "path": ["api", "offres"]
+                  "path": ["api", "offres", "{{offreId}}"]
                 },
-                "description": "Cross-module `advertiserApi.getAdvertiserById(999999)` throws `ResourceNotFoundException` (`404`)."
+                "description": "Run with a different `ADVERTISER` token to verify `OffreService.assertOwnership` returns `403 Forbidden`."
+              }
+            },
+            {
+              "name": "DELETE /api/offres/{{offreId}} — Another ADVERTISER forbidden (403)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 403 Forbidden', function () {",
+                      "    pm.response.to.have.status(403);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/offres/{{offreId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "offres", "{{offreId}}"]
+                },
+                "description": "Run with a different `ADVERTISER` token to verify `DELETE /api/offres/{id}` returns `403 Forbidden`."
               }
             },
             {

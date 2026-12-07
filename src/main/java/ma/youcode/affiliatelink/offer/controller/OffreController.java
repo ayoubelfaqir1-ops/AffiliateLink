@@ -3,6 +3,7 @@ package ma.youcode.affiliatelink.offer.controller;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import ma.youcode.affiliatelink.common.enums.Niche;
+import ma.youcode.affiliatelink.common.security.AuthenticatedUser;
 import ma.youcode.affiliatelink.offer.dto.CampaignResponse;
 import ma.youcode.affiliatelink.offer.dto.CreateCampaignRequest;
 import ma.youcode.affiliatelink.offer.dto.CreateOffreRequest;
@@ -15,6 +16,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -25,8 +27,11 @@ public class OffreController {
     private final OffreService offreService;
 
     @PostMapping
-    public ResponseEntity<OffreResponse> create(@Valid @RequestBody CreateOffreRequest request) {
-        OffreResponse offreResponse = offreService.create(request);
+    public ResponseEntity<OffreResponse> create(
+            @Valid @RequestBody CreateOffreRequest request,
+            @AuthenticationPrincipal AuthenticatedUser currentUser
+    ) {
+        OffreResponse offreResponse = offreService.create(request, currentUser.id());
         return ResponseEntity.status(HttpStatus.CREATED).body(offreResponse);
     }
 
@@ -47,14 +52,31 @@ public class OffreController {
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<OffreResponse> update(@PathVariable Long id, @Valid @RequestBody UpdateOffreRequest request) {
-        OffreResponse offreResponse = offreService.updateOffre(id, request);
+    public ResponseEntity<OffreResponse> update(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateOffreRequest request,
+            @AuthenticationPrincipal AuthenticatedUser currentUser
+    ) {
+        OffreResponse offreResponse = offreService.updateOffre(id, request, currentUser.id());
         return ResponseEntity.ok(offreResponse);
     }
 
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(
+            @PathVariable Long id,
+            @AuthenticationPrincipal AuthenticatedUser currentUser
+    ) {
+        offreService.deleteOffre(id, currentUser.id());
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/{id}/campaigns")
-    public ResponseEntity<CampaignResponse> createCampaign(@PathVariable Long id, @Valid @RequestBody CreateCampaignRequest request) {
-        CampaignResponse campaignResponse = offreService.createCampaign(id, request);
+    public ResponseEntity<CampaignResponse> createCampaign(
+            @PathVariable Long id,
+            @Valid @RequestBody CreateCampaignRequest request,
+            @AuthenticationPrincipal AuthenticatedUser currentUser
+    ) {
+        CampaignResponse campaignResponse = offreService.createCampaign(id, request, currentUser.id());
         return ResponseEntity.status(HttpStatus.CREATED).body(campaignResponse);
     }
 }

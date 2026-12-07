@@ -3,6 +3,8 @@ package ma.youcode.affiliatelink.offer.service;
 import ma.youcode.affiliatelink.common.enums.Niche;
 import ma.youcode.affiliatelink.common.exception.BusinessRuleException;
 import ma.youcode.affiliatelink.common.exception.ResourceNotFoundException;
+import ma.youcode.affiliatelink.offer.dto.UpdateOffreRequest;
+import org.springframework.security.access.AccessDeniedException;
 import ma.youcode.affiliatelink.offer.dto.CreateOffreRequest;
 import ma.youcode.affiliatelink.offer.dto.OffreResponse;
 import ma.youcode.affiliatelink.offer.entity.Offre;
@@ -68,7 +70,6 @@ class OffreServiceTest {
             // GIVEN
             Long advertiserId = 1L;
             CreateOffreRequest request = new CreateOffreRequest(
-                    advertiserId,
                     "Winter Discount",
                     "Description",
                     "https://store.example.com",
@@ -91,14 +92,14 @@ class OffreServiceTest {
 
             when(advertiserApi.getAdvertiserById(advertiserId)).thenReturn(new AdvertiserDto(advertiserId, "adv@test.com", "Acme", true));
             when(advertiserApi.isStatusActive(advertiserId)).thenReturn(true);
-            when(offreMapper.toEntity(request)).thenReturn(entity);
+            when(offreMapper.toEntity(request, advertiserId)).thenReturn(entity);
             when(tagRepository.findByName(any())).thenReturn(Optional.empty());
             when(tagRepository.save(any(Tag.class))).thenAnswer(invocation -> invocation.getArgument(0));
             when(offreRepository.save(entity)).thenReturn(savedEntity);
             when(offreMapper.toResponse(savedEntity)).thenReturn(response);
 
             // WHEN
-            OffreResponse result = offreService.create(request);
+            OffreResponse result = offreService.create(request, advertiserId);
 
             // THEN
             assertThat(result).isNotNull();
@@ -113,7 +114,6 @@ class OffreServiceTest {
             // GIVEN
             Long advertiserId = 2L;
             CreateOffreRequest request = new CreateOffreRequest(
-                    advertiserId,
                     "Summer Deal",
                     "Description",
                     "https://store.example.com",
@@ -125,7 +125,7 @@ class OffreServiceTest {
             when(advertiserApi.isStatusActive(advertiserId)).thenReturn(false);
 
             // WHEN & THEN
-            assertThatThrownBy(() -> offreService.create(request))
+            assertThatThrownBy(() -> offreService.create(request, advertiserId))
                     .isInstanceOf(BusinessRuleException.class)
                     .hasMessageContaining("is not ACTIVE");
 
@@ -144,6 +144,37 @@ class OffreServiceTest {
 
             assertThatThrownBy(() -> offreService.getOffreById(TestFixtures.NON_EXISTING_ID))
                     .isInstanceOf(ResourceNotFoundException.class);
+        }
+    }
+
+    @Nested
+    @DisplayName("ownership tests")
+    class OwnershipTests {
+
+        @Test
+        @DisplayName("updateOffre - Should throw AccessDeniedException when caller is not the owner")
+        void shouldRejectUpdateFromAnotherAdvertiser() {
+            Offre existing = new Offre(1L, "Title", "Desc", "https://example.com", Niche.TECH);
+            when(offreRepository.findById(10L)).thenReturn(Optional.of(existing));
+
+            UpdateOffreRequest request = new UpdateOffreRequest(
+                    "New Title", "New Desc", "https://example.com", Niche.TECH, Set.of()
+            );
+
+            assertThatThrownBy(() -> offreService.updateOffre(10L, request, 99L))
+                    .isInstanceOf(AccessDeniedException.class);
+        }
+
+        @Test
+        @DisplayName("deleteOffre - Should throw AccessDeniedException when caller is not the owner")
+        void shouldRejectDeleteFromAnotherAdvertiser() {
+            Offre existing = new Offre(1L, "Title", "Desc", "https://example.com", Niche.TECH);
+            when(offreRepository.findById(10L)).thenReturn(Optional.of(existing));
+
+            assertThatThrownBy(() -> offreService.deleteOffre(10L, 99L))
+                    .isInstanceOf(AccessDeniedException.class);
+
+            verify(offreRepository, never()).delete(any(Offre.class));
         }
     }
 }
