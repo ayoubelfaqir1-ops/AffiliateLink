@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import ma.youcode.affiliatelink.security.dto.AuthResponse;
 import ma.youcode.affiliatelink.security.dto.LoginRequest;
+import ma.youcode.affiliatelink.security.dto.RefreshTokenRequest;
 import ma.youcode.affiliatelink.security.dto.RegisterAdvertiserRequest;
 import ma.youcode.affiliatelink.security.dto.RegisterPublisherRequest;
 import ma.youcode.affiliatelink.security.dto.RegisterResponse;
@@ -43,5 +44,12 @@ public class AuthController {
             @Valid @RequestBody LoginRequest request
     ) {
         return ResponseEntity.ok(authService.login(request));
+    }
+
+    @PostMapping("/refresh")
+    public ResponseEntity<AuthResponse> refresh(
+            @Valid @RequestBody RefreshTokenRequest request
+    ) {
+        return ResponseEntity.ok(authService.refresh(request));
     }
 }
