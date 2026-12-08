@@ -1,0 +1,73 @@
+Summary,Issue Type,Epic Name,Epic Link,Priority,Original Estimate,Labels,Description
+Foundations (affiliate),Epic,Foundations (affiliate),,Highest,,affiliate,"Module skeleton, migration, contracts. See docs/planning.md §5."
+Module affiliate,Epic,Module affiliate,,Highest,,affiliate,Features 1-8 of the brief 'le module affiliate'. See docs/spec.md.
+FND · Module affiliate & contrats,Story,,Foundations (affiliate),Highest,18000,affiliate,"En tant que développeur, je veux un module affiliate isolé et des contrats offer.api afin de développer les features sans casser Modulith.
+
+Critères d'acceptation : voir docs/spec.md → F-00 (Given/When/Then, statuts d'erreur inclus)
+Règles : R-41, R-43 (docs/spec.md §5)
+Branche : feature/FND-affiliate-module
+Responsable : Ayoub
+Estimation : 5 h"
+US1 · Rejoindre une campagne,Story,,Module affiliate,Highest,14400,affiliate,"En tant que publisher, je veux rejoindre une campagne afin de pouvoir la promouvoir.
+
+Critères d'acceptation : voir docs/spec.md → F-01 (Given/When/Then, statuts d'erreur inclus)
+Règles : R-01..R-05 (docs/spec.md §5)
+Branche : feature/US1-participation
+Responsable : Ayoub
+Estimation : 4 h"
+US2 · Clic et redirection,Story,,Module affiliate,Highest,21600,affiliate,"En tant que visiteur, je veux être redirigé vers l'offre quand je clique sur un lien d'affiliation.
+
+Critères d'acceptation : voir docs/spec.md → F-02 (Given/When/Then, statuts d'erreur inclus)
+Règles : R-06..R-10 (docs/spec.md §5)
+Branche : feature/US2-redirection-clics
+Responsable : Ayoub
+Estimation : 6 h"
+US3 · Déclaration par postback,Story,,Module affiliate,Highest,21600,affiliate,"En tant qu'advertiser, je veux déclarer une inscription ou une vente afin de rémunérer le publisher qui l'a générée.
+
+Critères d'acceptation : voir docs/spec.md → F-03 (Given/When/Then, statuts d'erreur inclus)
+Règles : R-11..R-18 (docs/spec.md §5)
+Branche : feature/US3-postback
+Responsable : Ayoub
+Estimation : 6 h"
+US4 · Commissions et budget,Story,,Module affiliate,Highest,25200,affiliate,"En tant que publisher, je veux être rémunéré pour chaque résultat, sans dépasser le budget de la campagne.
+
+Critères d'acceptation : voir docs/spec.md → F-04 (Given/When/Then, statuts d'erreur inclus)
+Règles : R-19..R-25 (docs/spec.md §5)
+Branche : feature/US4-commissions-budget
+Responsable : Ayoub
+Estimation : 7 h"
+US5 · Validation des commissions,Story,,Module affiliate,Highest,14400,affiliate,"En tant qu'advertiser, je veux valider ou refuser une commission afin de ne pas payer une vente annulée.
+
+Critères d'acceptation : voir docs/spec.md → F-05 (Given/When/Then, statuts d'erreur inclus)
+Règles : R-26..R-29 (docs/spec.md §5)
+Branche : feature/US5-validation-commissions
+Responsable : Ayoub
+Estimation : 4 h"
+US6 · Tableaux de bord,Story,,Module affiliate,Highest,21600,affiliate,"En tant que publisher ou advertiser, je veux suivre les performances afin de piloter mon activité.
+
+Critères d'acceptation : voir docs/spec.md → F-06 (Given/When/Then, statuts d'erreur inclus)
+Règles : R-30..R-33 (docs/spec.md §5)
+Branche : feature/US6-tableaux-de-bord
+Responsable : Ayoub
+Estimation : 6 h"
+US7 · Limitation du débit du postback,Story,,Module affiliate,Highest,10800,affiliate,"En tant que CTO, je veux limiter le nombre de déclarations qu'une marque peut envoyer afin qu'aucune marque ne puisse saturer la plateforme.
+
+Critères d'acceptation : voir docs/spec.md → F-07 (Given/When/Then, statuts d'erreur inclus)
+Règles : R-34..R-36 (docs/spec.md §5)
+Branche : feature/US7-rate-limiting
+Responsable : Ayoub
+Estimation : 3 h"
+US8 · Synchronisation entre modules,Story,,Module affiliate,Highest,18000,affiliate,"En tant que CTO, je veux que les trois modules restent cohérents afin qu'aucune dépense ne soit engagée sur une campagne arrêtée.
+
+Critères d'acceptation : voir docs/spec.md → F-08 (Given/When/Then, statuts d'erreur inclus)
+Règles : R-37..R-42 (docs/spec.md §5)
+Branche : feature/US8-evenements-modules
+Responsable : Ayoub
+Estimation : 5 h"
+DEMO · Parcours de bout en bout,Story,,Module affiliate,Highest,7200,affiliate,"En tant qu'équipe, je veux un parcours Postman rejouable afin de démontrer les features 1 à 6.
+
+Critères d'acceptation : voir docs/spec.md → S-01..S-07 (docs/testing.md) (Given/When/Then, statuts d'erreur inclus)
+Règles : — (docs/spec.md §5)
+Branche : main (collection Postman)
+Responsable : Ayoub
+Estimation : 2 h"
