@@ -37,7 +37,9 @@ build/
 .env.*
 
 # Documentation & briefs
-docs/
+docs/concepts/
+docs/challenges/
+docs/interview/
 *.pdf
 
 # Agent configs
@@ -45,4 +47,5 @@ docs/
 
 # Application runtime logs
 logs/
-*.log
+*.log
+!.env.example

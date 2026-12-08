@@ -96,13 +96,18 @@ flowchart LR
 | **`profile`** | [`profile`](src/main/java/ma/youcode/affiliatelink/profile) | `common` | `Profile` (`JOINED` inheritance: `Advertiser`, `Publisher`, `Admin`), admin status transitions, `AdvertiserSuspended` event, `profile.api` |
 | **`offer`** | [`offer`](src/main/java/ma/youcode/affiliatelink/offer) | `common`, `profile :: api` | `Offre`, `Campaign`, `Tag`, dynamic `Specification` search, offer ownership enforcement, `AdvertiserSuspendedListener` |
 | **`security`** | [`security`](src/main/java/ma/youcode/affiliatelink/security) | `profile::api`, `common` | `SecurityConfig`, `JwtAuthenticationFilter`, `JwtService`, `RefreshToken`, `/api/auth/{register/*, login, refresh, logout}` |
+| **`affiliate`** *(in progress)* | `affiliate` | `common`, `profile :: api`, `offer :: api` | Participations & links, click tracking, postbacks, commissions, budget ledger — see [spec](docs/spec.md) |
 
 ---
 
 ## Quick Start
 
 ### 1. Configure Environment Variables
-Create a `.env` file in the project root (imported automatically by `application.yaml` via `optional:file:.env[.properties]`):
+Create a `.env` file in the project root from the template (imported automatically by `application.yaml` via `optional:file:.env[.properties]`; every key is described in [docs/operations.md](docs/operations.md)):
+
+```bash
+cp .env.example .env
+```
 
 ```dotenv
 DATABASE_NAME=affiliatelink
@@ -160,3 +165,19 @@ Run the security & modularity tests (no Docker required):
 ```bash
 ./mvnw test "-Dtest=RoleAccessTest,JwtServiceTest,JwtAuthenticationFilterTest,AuthServiceTest,AuthControllerTest,OffreServiceTest,OffreControllerTest,ModularityTest"
 ```
+
+---
+
+## Documentation
+
+| Doc | Read it when you want to… |
+|---|---|
+| [docs/spec.md](docs/spec.md) | Know what the affiliate module must do: actors, features F-xx, acceptance criteria, rules R-xx |
+| [docs/architecture.md](docs/architecture.md) | Understand module boundaries, data model, error/auth/transaction contracts, invariants |
+| [docs/decisions/](docs/decisions/README.md) | Know why something is built this way (decision log + ADRs) |
+| [docs/planning.md](docs/planning.md) | Plan or pick up Jira work: epics, stories, DoR/DoD, conventions ([CSV import](docs/jira-import.csv)) |
+| [docs/testing.md](docs/testing.md) | Write or find tests, seed data, Postman scenarios S-xx |
+| [docs/operations.md](docs/operations.md) | Configure env vars, deploy, or debug a failure |
+
+`docs/concepts/`, `docs/challenges/` and `docs/interview/` are personal learning notes, not project documentation.
+
