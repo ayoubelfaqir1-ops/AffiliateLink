@@ -99,11 +99,11 @@
   ],
   "item": [
     {
-      "name": "0. LIVE DEMO (End-to-End)",
-      "description": "Sequential end-to-end scenario covering the core AffiliateLink workflow:\n1. Register Advertiser & Publisher (public `/api/auth/register/*`)\n2. Activate Advertiser (`PENDING` -> `ACTIVE`)\n3. Create Offer & Search Offers with pagination\n4. Create Campaign (`DRAFT`) & Activate (`DRAFT` -> `ACTIVE`)\n5. Verify rejected action (`CPA_PERCENT > 100` -> `409 Conflict`)\n6. Suspend Advertiser (`ACTIVE` -> `SUSPENDED`) triggering `AdvertiserSuspended` event\n7. Verify active campaigns are automatically paused (`PAUSED`).\n\nNote: Steps 3-10 require authentication (`{{authToken}}`).",
+      "name": "0. SECURITY DEMO (Auth & RBAC)",
+      "description": "Sequential security-focused demo covering authentication, JWT lifecycle, and role-based access control:\n1. Register Advertiser & Publisher (public `/api/auth/register/*` -> `201`)\n2. Verify unauthenticated request to a protected endpoint is rejected (`401` `ProblemDetail`)\n3. Login as Advertiser (`POST /api/auth/login` -> `200`, stores `authToken` & `refreshToken`)\n4. Verify `ADVERTISER` is forbidden from `/api/admin/**` (`403` `ProblemDetail`)\n5. Refresh & rotate tokens (`POST /api/auth/refresh` -> `200`)\n6. Logout & revoke refresh token (`POST /api/auth/logout` -> `204`)\n7. Verify revoked refresh token is rejected (`POST /api/auth/refresh` -> `401`).",
       "item": [
         {
-          "name": "POST /api/auth/register/advertiser — 1. Register Advertiser (Demo)",
+          "name": "POST /api/auth/register/advertiser — 1. Register Advertiser (201)",
           "event": [
             {
               "listen": "prerequest",
@@ -111,16 +111,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "const ts = Date.now();",
-                  "pm.collectionVariables.set('demoEmail', `demo.adv.${ts}@example.com`);",
-                  "pm.collectionVariables.set('demoPublisherEmail', `demo.pub.${ts}@example.com`);",
-                  "",
-                  "const today = new Date();",
-                  "const start = new Date(today.getTime() + 86400000);",
-                  "const end = new Date(today.getTime() + 31 * 86400000);",
-                  "const past = new Date(today.getTime() - 10 * 86400000);",
-                  "pm.collectionVariables.set('demoStartDate', start.toISOString().slice(0, 10));",
-                  "pm.collectionVariables.set('demoEndDate', end.toISOString().slice(0, 10));",
-                  "pm.collectionVariables.set('demoPastDate', past.toISOString().slice(0, 10));"
+                  "pm.collectionVariables.set('demoEmail', `sec.adv.${ts}@example.com`);",
+                  "pm.collectionVariables.set('demoPublisherEmail', `sec.pub.${ts}@example.com`);"
                 ]
               }
             },
@@ -134,7 +126,7 @@
                   "});",
                   "pm.test('Advertiser registered in PENDING status', function () {",
                   "    const json = pm.response.json();",
-                  "    pm.expect(json.id).to.be.a('number');",
+                  "    pm.expect(json).to.have.all.keys('id', 'email', 'role', 'status', 'createdAt');",
                   "    pm.expect(json.role).to.eql('ADVERTISER');",
                   "    pm.expect(json.status).to.eql('PENDING');",
                   "    pm.collectionVariables.set('demoAdvertiserId', String(json.id));",
@@ -163,11 +155,11 @@
               "host": ["{{baseUrl}}"],
               "path": ["api", "auth", "register", "advertiser"]
             },
-            "description": "Registers a fresh advertiser with a unique timestamped email and initializes dynamic future/past dates for the demo."
+            "description": "Public registration endpoint (`permitAll()`): registers an Advertiser with a BCrypt-hashed password."
           }
         },
         {
-          "name": "POST /api/auth/register/publisher — 2. Register Publisher (Demo)",
+          "name": "POST /api/auth/register/publisher — 2. Register Publisher (201)",
           "event": [
             {
               "listen": "test",
@@ -179,7 +171,7 @@
                   "});",
                   "pm.test('Publisher registered in PENDING status', function () {",
                   "    const json = pm.response.json();",
-                  "    pm.expect(json.id).to.be.a('number');",
+                  "    pm.expect(json).to.have.all.keys('id', 'email', 'role', 'status', 'createdAt');",
                   "    pm.expect(json.role).to.eql('PUBLISHER');",
                   "    pm.expect(json.status).to.eql('PENDING');",
                   "    pm.collectionVariables.set('demoPublisherId', String(json.id));",
@@ -208,89 +200,45 @@
               "host": ["{{baseUrl}}"],
               "path": ["api", "auth", "register", "publisher"]
             },
-            "description": "Registers a publisher in the TECH niche."
+            "description": "Public registration endpoint (`permitAll()`): registers a Publisher with a BCrypt-hashed password."
           }
         },
         {
-          "name": "PATCH /api/admin/profiles/{{demoAdvertiserId}}/status — 3. Activate Advertiser",
+          "name": "GET /api/offres — 3. Unauthenticated Request Blocked (401)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status is 204 No Content', function () {",
-                  "    pm.response.to.have.status(204);",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"status\": \"ACTIVE\"\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/admin/profiles/{{demoAdvertiserId}}/status",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "admin", "profiles", "{{demoAdvertiserId}}", "status"]
-            },
-            "description": "Transitions the demo advertiser from PENDING to ACTIVE so they can create offers and campaigns."
-          }
-        },
-        {
-          "name": "POST /api/offres — 4. Create Offer for Active Advertiser",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Status is 201 Created', function () {",
-                  "    pm.response.to.have.status(201);",
+                  "pm.test('Status is 401 Unauthorized', function () {",
+                  "    pm.response.to.have.status(401);",
                   "});",
-                  "pm.test('Offer created with normalized tags', function () {",
+                  "pm.test('Returns RFC ProblemDetail JSON', function () {",
                   "    const json = pm.response.json();",
-                  "    pm.expect(json.id).to.be.a('number');",
-                  "    pm.expect(json.advertiserId).to.eql(Number(pm.collectionVariables.get('demoAdvertiserId')));",
-                  "    pm.expect(json.niche).to.eql('TECH');",
-                  "    pm.expect(json.tags).to.include('saas');",
-                  "    pm.collectionVariables.set('demoOffreId', String(json.id));",
+                  "    pm.expect(json.status).to.eql(401);",
+                  "    pm.expect(json.detail).to.be.a('string').and.not.empty;",
                   "});"
                 ]
               }
             }
           ],
           "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"title\": \"Cloud Analytics Pro\",\n  \"description\": \"Annual SaaS subscription affiliate offer\",\n  \"landingUrl\": \"https://demotech.example.com/analytics\",\n  \"niche\": \"TECH\",\n  \"tags\": [\"SaaS\", \"Analytics\"]\n}"
+            "auth": {
+              "type": "noauth"
             },
+            "method": "GET",
+            "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/offres",
               "host": ["{{baseUrl}}"],
               "path": ["api", "offres"]
             },
-            "description": "Creates an offer for the newly activated advertiser and saves `demoOffreId`."
+            "description": "Verifies `AuthenticationEntryPoint`: calling a protected endpoint without a JWT returns `401 Unauthorized` with `application/problem+json`."
           }
         },
         {
-          "name": "GET /api/offres — 5. Search Offers by Niche & Keyword",
+          "name": "POST /api/auth/login — 4. Login as Advertiser (200)",
           "event": [
             {
               "listen": "test",
@@ -300,69 +248,23 @@
                   "pm.test('Status is 200 OK', function () {",
                   "    pm.response.to.have.status(200);",
                   "});",
-                  "pm.test('Paginated response contains created offer', function () {",
+                  "pm.test('Returns Bearer accessToken and refreshToken', function () {",
                   "    const json = pm.response.json();",
-                  "    pm.expect(json.content).to.be.an('array');",
-                  "    pm.expect(json).to.have.property('totalElements');",
-                  "    const ids = json.content.map(o => String(o.id));",
-                  "    pm.expect(ids).to.include(pm.collectionVariables.get('demoOffreId'));",
+                  "    pm.expect(json).to.have.all.keys('accessToken', 'refreshToken', 'tokenType', 'expiresIn');",
+                  "    pm.expect(json.tokenType).to.eql('Bearer');",
+                  "    pm.expect(json.accessToken).to.be.a('string').and.not.empty;",
+                  "    pm.expect(json.refreshToken).to.be.a('string').and.not.empty;",
+                  "    pm.collectionVariables.set('authToken', json.accessToken);",
+                  "    pm.collectionVariables.set('refreshToken', json.refreshToken);",
                   "});"
                 ]
               }
             }
           ],
           "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/offres?niche=TECH&keyword=Analytics&page=0&size=10",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "offres"],
-              "query": [
-                {
-                  "key": "niche",
-                  "value": "TECH"
-                },
-                {
-                  "key": "keyword",
-                  "value": "Analytics"
-                },
-                {
-                  "key": "page",
-                  "value": "0"
-                },
-                {
-                  "key": "size",
-                  "value": "10"
-                }
-              ]
+            "auth": {
+              "type": "noauth"
             },
-            "description": "Searches offers using JPA Specifications (`niche`, `keyword`) and verifies Spring `Page<OffreResponse>` structure."
-          }
-        },
-        {
-          "name": "POST /api/offres/{{demoOffreId}}/campaigns — 6. Create Campaign (DRAFT)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Status is 201 Created', function () {",
-                  "    pm.response.to.have.status(201);",
-                  "});",
-                  "pm.test('Campaign created in DRAFT status', function () {",
-                  "    const json = pm.response.json();",
-                  "    pm.expect(json.id).to.be.a('number');",
-                  "    pm.expect(json.status).to.eql('DRAFT');",
-                  "    pm.expect(json.payoutModel).to.eql('CPA_PERCENT');",
-                  "    pm.collectionVariables.set('demoCampaignId', String(json.id));",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "request": {
             "method": "POST",
             "header": [
               {
@@ -372,26 +274,31 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Q1 Launch Campaign\",\n  \"startDate\": \"{{demoStartDate}}\",\n  \"endDate\": \"{{demoEndDate}}\",\n  \"budget\": 5000.00,\n  \"payoutModel\": \"CPA_PERCENT\",\n  \"payoutValue\": 15.00\n}"
+              "raw": "{\n  \"email\": \"{{demoEmail}}\",\n  \"password\": \"SecurePass123!\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/api/offres/{{demoOffreId}}/campaigns",
+              "raw": "{{baseUrl}}/api/auth/login",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "offres", "{{demoOffreId}}", "campaigns"]
+              "path": ["api", "auth", "login"]
             },
-            "description": "Creates a campaign under the demo offer using dynamic future dates."
+            "description": "Authenticates the Advertiser via `DaoAuthenticationProvider` and stores `authToken` and `refreshToken`."
           }
         },
         {
-          "name": "PATCH /api/campaigns/{{demoCampaignId}}/status — 7. Activate Campaign (DRAFT -> ACTIVE)",
+          "name": "PATCH /api/admin/profiles/{{demoAdvertiserId}}/status — 5. Advertiser Blocked from Admin Route (403)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status is 204 No Content', function () {",
-                  "    pm.response.to.have.status(204);",
+                  "pm.test('Status is 403 Forbidden', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test('Returns RFC ProblemDetail JSON', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.status).to.eql(403);",
+                  "    pm.expect(json.detail).to.be.a('string').and.not.empty;",
                   "});"
                 ]
               }
@@ -410,34 +317,39 @@
               "raw": "{\n  \"status\": \"ACTIVE\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/api/campaigns/{{demoCampaignId}}/status",
+              "raw": "{{baseUrl}}/api/admin/profiles/{{demoAdvertiserId}}/status",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "campaigns", "{{demoCampaignId}}", "status"]
+              "path": ["api", "admin", "profiles", "{{demoAdvertiserId}}", "status"]
             },
-            "description": "Transitions the demo campaign from DRAFT to ACTIVE."
+            "description": "Verifies URL-level RBAC (`AuthorizationFilter` + `AccessDeniedHandler`): an `ADVERTISER` JWT cannot access `/api/admin/**` (`403 Forbidden`)."
           }
         },
         {
-          "name": "POST /api/offres/{{demoOffreId}}/campaigns — 8. Rejected Action: CPA_PERCENT > 100 (409)",
+          "name": "POST /api/auth/refresh — 6. Refresh & Rotate Tokens (200)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status is 409 Conflict', function () {",
-                  "    pm.response.to.have.status(409);",
+                  "pm.test('Status is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
                   "});",
-                  "pm.test('RFC 7807 ProblemDetail returned for invalid payout', function () {",
+                  "pm.test('Returns rotated accessToken and refreshToken', function () {",
                   "    const json = pm.response.json();",
-                  "    pm.expect(json.status).to.eql(409);",
-                  "    pm.expect(json.detail).to.include('Invalid payout value');",
+                  "    pm.expect(json).to.have.all.keys('accessToken', 'refreshToken', 'tokenType', 'expiresIn');",
+                  "    pm.expect(json.refreshToken).to.not.eql(pm.collectionVariables.get('refreshToken'));",
+                  "    pm.collectionVariables.set('authToken', json.accessToken);",
+                  "    pm.collectionVariables.set('refreshToken', json.refreshToken);",
                   "});"
                 ]
               }
             }
           ],
           "request": {
+            "auth": {
+              "type": "noauth"
+            },
             "method": "POST",
             "header": [
               {
@@ -447,18 +359,18 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Invalid Payout Campaign\",\n  \"startDate\": \"{{demoStartDate}}\",\n  \"endDate\": \"{{demoEndDate}}\",\n  \"budget\": 1000.00,\n  \"payoutModel\": \"CPA_PERCENT\",\n  \"payoutValue\": 150.00\n}"
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/api/offres/{{demoOffreId}}/campaigns",
+              "raw": "{{baseUrl}}/api/auth/refresh",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "offres", "{{demoOffreId}}", "campaigns"]
+              "path": ["api", "auth", "refresh"]
             },
-            "description": "Verifies domain rule rejection: `CPA_PERCENT` must be between 0 and 100."
+            "description": "Exchanges the current refresh token for a new access + refresh token pair and revokes the previous refresh token."
           }
         },
         {
-          "name": "PATCH /api/admin/profiles/{{demoAdvertiserId}}/status — 9. Suspend Advertiser (Auto-Pause Event)",
+          "name": "POST /api/auth/logout — 7. Logout & Revoke Refresh Token (204)",
           "event": [
             {
               "listen": "test",
@@ -473,7 +385,10 @@
             }
           ],
           "request": {
-            "method": "PATCH",
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
             "header": [
               {
                 "key": "Content-Type",
@@ -482,54 +397,52 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"status\": \"SUSPENDED\"\n}"
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/api/admin/profiles/{{demoAdvertiserId}}/status",
+              "raw": "{{baseUrl}}/api/auth/logout",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "admin", "profiles", "{{demoAdvertiserId}}", "status"]
+              "path": ["api", "auth", "logout"]
             },
-            "description": "Suspends the advertiser (`ACTIVE` -> `SUSPENDED`), publishing `AdvertiserSuspended` event consumed by `offer` module to pause all active campaigns."
+            "description": "Revokes the active refresh token in the database."
           }
         },
         {
-          "name": "GET /api/campaigns?status=PAUSED — 10. Verify Campaign Auto-Paused",
+          "name": "POST /api/auth/refresh — 8. Revoked Refresh Token Rejected (401)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status is 200 OK', function () {",
-                  "    pm.response.to.have.status(200);",
-                  "});",
-                  "pm.test('Demo campaign is now PAUSED', function () {",
-                  "    const list = pm.response.json();",
-                  "    pm.expect(list).to.be.an('array');",
-                  "    const demoId = Number(pm.collectionVariables.get('demoCampaignId'));",
-                  "    const found = list.find(c => c.id === demoId);",
-                  "    pm.expect(found).to.not.be.undefined;",
-                  "    pm.expect(found.status).to.eql('PAUSED');",
+                  "pm.test('Status is 401 Unauthorized', function () {",
+                  "    pm.response.to.have.status(401);",
                   "});"
                 ]
               }
             }
           ],
           "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/campaigns?status=PAUSED",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "campaigns"],
-              "query": [
-                {
-                  "key": "status",
-                  "value": "PAUSED"
-                }
-              ]
+            "auth": {
+              "type": "noauth"
             },
-            "description": "Verifies final state after `AdvertiserSuspended` event processing: the active demo campaign is now `PAUSED`."
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/refresh",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "refresh"]
+            },
+            "description": "Verifies that the refresh token revoked by step 7 can no longer be used."
           }
         }
       ]
