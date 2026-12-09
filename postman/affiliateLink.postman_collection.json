@@ -95,7 +95,23 @@
       "key": "demoPastDate",
       "value": "",
       "type": "string"
-    }
+    },
+    {"key": "us1AdvEmail", "value": ""},
+    {"key": "us1PubEmail", "value": ""},
+    {"key": "us1PendingEmail", "value": ""},
+    {"key": "us1StartDate", "value": ""},
+    {"key": "us1EndDate", "value": ""},
+    {"key": "us1AdvId", "value": ""},
+    {"key": "us1PubId", "value": ""},
+    {"key": "us1PendingId", "value": ""},
+    {"key": "us1AdminToken", "value": ""},
+    {"key": "us1AdvToken", "value": ""},
+    {"key": "us1PubToken", "value": ""},
+    {"key": "us1PendingToken", "value": ""},
+    {"key": "us1OffreId", "value": ""},
+    {"key": "us1CampaignId", "value": ""},
+    {"key": "us1DraftCampaignId", "value": ""},
+    {"key": "us1ParticipationCode", "value": ""}
   ],
   "item": [
     {
@@ -2794,6 +2810,989 @@
                   "path": ["api", "campaigns", "{{campaignId}}", "status"]
                 },
                 "description": "Assumes `{{campaignId}}` is `ENDED` (or `DRAFT` transitioning to `PAUSED`); `CampaignStatus.canTransitionTo` rejects it with `409 Conflict`."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "7. Affiliate · US1 Rejoindre une campagne",
+      "description": "Run the folder top to bottom. Setup creates fresh users, an ACTIVE and a DRAFT campaign; then each US1 rule is checked (docs/spec.md F-01, R-01..R-05).",
+      "item": [
+        {
+          "name": "Setup",
+          "item": [
+            {
+              "name": "POST /api/auth/register/advertiser — 1. Register advertiser Salma (201)",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const ts = Date.now();",
+                      "pm.collectionVariables.set('us1AdvEmail', `us1.salma.${ts}@example.com`);",
+                      "pm.collectionVariables.set('us1PubEmail', `us1.amine.${ts}@example.com`);",
+                      "pm.collectionVariables.set('us1PendingEmail', `us1.nora.${ts}@example.com`);",
+                      "const today = new Date();",
+                      "const end = new Date(today.getTime() + 60 * 24 * 3600 * 1000);",
+                      "pm.collectionVariables.set('us1StartDate', today.toISOString().slice(0, 10));",
+                      "pm.collectionVariables.set('us1EndDate', end.toISOString().slice(0, 10));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201 Created', function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});",
+                      "pm.collectionVariables.set('us1AdvId', String(pm.response.json().id));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/register/advertiser",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "register",
+                    "advertiser"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{us1AdvEmail}}\",\n  \"password\": \"SecurePass123!\",\n  \"companyName\": \"Salma Cosmetics\",\n  \"sector\": \"Beauty\",\n  \"website\": \"https://salma.example.com\"\n}"
+                },
+                "description": "Fresh test data for US1: unique emails per run, campaign dates from today to +60 days."
+              }
+            },
+            {
+              "name": "POST /api/auth/register/publisher — 2. Register publisher Amine (201)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201 Created', function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});",
+                      "pm.collectionVariables.set('us1PubId', String(pm.response.json().id));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/register/publisher",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "register",
+                    "publisher"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{us1PubEmail}}\",\n  \"password\": \"SecurePass123!\",\n  \"firstName\": \"Amine\",\n  \"lastName\": \"Alaoui\",\n  \"niche\": \"BEAUTY\",\n  \"bio\": \"Beauty creator\",\n  \"country\": \"Morocco\"\n}"
+                }
+              }
+            },
+            {
+              "name": "POST /api/auth/register/publisher — 3. Register publisher Nora, stays PENDING (201)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201 Created', function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});",
+                      "pm.collectionVariables.set('us1PendingId', String(pm.response.json().id));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/register/publisher",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "register",
+                    "publisher"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{us1PendingEmail}}\",\n  \"password\": \"SecurePass123!\",\n  \"firstName\": \"Nora\",\n  \"lastName\": \"Idrissi\",\n  \"niche\": \"BEAUTY\",\n  \"bio\": \"Not activated yet\",\n  \"country\": \"Morocco\"\n}"
+                }
+              }
+            },
+            {
+              "name": "POST /api/auth/login — 4. Login admin Kenza (200)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.collectionVariables.set('us1AdminToken', pm.response.json().accessToken);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "login"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"admin@affiliatelink.local\",\n  \"password\": \"Admin123!\"\n}"
+                },
+                "description": "Seeded admin (V6 migration)."
+              }
+            },
+            {
+              "name": "PATCH /api/admin/profiles/{{us1AdvId}}/status — 5. Activate Salma (204)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 204 No Content', function () {",
+                      "    pm.response.to.have.status(204);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/profiles/{{us1AdvId}}/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "profiles",
+                    "{{us1AdvId}}",
+                    "status"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{us1AdminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"ACTIVE\"\n}"
+                }
+              }
+            },
+            {
+              "name": "PATCH /api/admin/profiles/{{us1PubId}}/status — 6. Activate Amine (204)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 204 No Content', function () {",
+                      "    pm.response.to.have.status(204);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/profiles/{{us1PubId}}/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "profiles",
+                    "{{us1PubId}}",
+                    "status"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{us1AdminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"ACTIVE\"\n}"
+                }
+              }
+            },
+            {
+              "name": "POST /api/auth/login — 7. Login Salma (200)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.collectionVariables.set('us1AdvToken', pm.response.json().accessToken);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "login"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{us1AdvEmail}}\",\n  \"password\": \"SecurePass123!\"\n}"
+                }
+              }
+            },
+            {
+              "name": "POST /api/auth/login — 8. Login Amine (200)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.collectionVariables.set('us1PubToken', pm.response.json().accessToken);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "login"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{us1PubEmail}}\",\n  \"password\": \"SecurePass123!\"\n}"
+                }
+              }
+            },
+            {
+              "name": "POST /api/auth/login — 9. Login Nora, PENDING accounts can log in (200)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.collectionVariables.set('us1PendingToken', pm.response.json().accessToken);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "login"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{us1PendingEmail}}\",\n  \"password\": \"SecurePass123!\"\n}"
+                }
+              }
+            },
+            {
+              "name": "POST /api/offres — 10. Salma creates an offer (201)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201 Created', function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});",
+                      "pm.collectionVariables.set('us1OffreId', String(pm.response.json().id));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/offres",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "offres"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{us1AdvToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Creme solaire SPF50\",\n  \"description\": \"Protection solaire haute\",\n  \"landingUrl\": \"https://salma.example.com/creme-solaire\",\n  \"niche\": \"BEAUTY\",\n  \"tags\": [\n    \"beaute\",\n    \"ete\"\n  ]\n}"
+                }
+              }
+            },
+            {
+              "name": "POST /api/offres/{{us1OffreId}}/campaigns — 11. Campaign Creme solaire, CPA_FIXED 50 MAD, budget 1000 (201)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201 Created', function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});",
+                      "pm.collectionVariables.set('us1CampaignId', String(pm.response.json().id));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/offres/{{us1OffreId}}/campaigns",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "offres",
+                    "{{us1OffreId}}",
+                    "campaigns"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{us1AdvToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Creme solaire\",\n  \"startDate\": \"{{us1StartDate}}\",\n  \"endDate\": \"{{us1EndDate}}\",\n  \"budget\": 1000.0,\n  \"payoutModel\": \"CPA_FIXED\",\n  \"payoutValue\": 50.0\n}"
+                }
+              }
+            },
+            {
+              "name": "PATCH /api/campaigns/{{us1CampaignId}}/status — 12. Activate Creme solaire (204)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 204 No Content', function () {",
+                      "    pm.response.to.have.status(204);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/campaigns/{{us1CampaignId}}/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "campaigns",
+                    "{{us1CampaignId}}",
+                    "status"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{us1AdvToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"ACTIVE\"\n}"
+                }
+              }
+            },
+            {
+              "name": "POST /api/offres/{{us1OffreId}}/campaigns — 13. Campaign Masque argile, left in DRAFT (201)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201 Created', function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});",
+                      "pm.collectionVariables.set('us1DraftCampaignId', String(pm.response.json().id));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/offres/{{us1OffreId}}/campaigns",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "offres",
+                    "{{us1OffreId}}",
+                    "campaigns"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{us1AdvToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Masque argile\",\n  \"startDate\": \"{{us1StartDate}}\",\n  \"endDate\": \"{{us1EndDate}}\",\n  \"budget\": 500.0,\n  \"payoutModel\": \"CPA_FIXED\",\n  \"payoutValue\": 20.0\n}"
+                },
+                "description": "Kept in DRAFT on purpose: used to test 'campaign not ACTIVE'. (Activating it would auto-pause Creme solaire: one ACTIVE campaign per offer.)"
+              }
+            }
+          ]
+        },
+        {
+          "name": "US1 checks",
+          "item": [
+            {
+              "name": "POST /api/v1/campaigns/{{us1CampaignId}}/participations — 1. Amine joins Creme solaire (201)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201 Created', function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('R-05: participation with a unique 10-char link', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.all.keys('id', 'campaignId', 'code', 'affiliateLink', 'active', 'joinedAt');",
+                      "    pm.expect(json.campaignId).to.eql(Number(pm.collectionVariables.get('us1CampaignId')));",
+                      "    pm.expect(json.code).to.match(/^[0-9a-zA-Z]{10}$/);",
+                      "    pm.expect(json.affiliateLink).to.eql(pm.collectionVariables.get('baseUrl') + '/r/' + json.code);",
+                      "    pm.expect(json.active).to.eql(true);",
+                      "    pm.collectionVariables.set('us1ParticipationCode', json.code);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/campaigns/{{us1CampaignId}}/participations",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "campaigns",
+                    "{{us1CampaignId}}",
+                    "participations"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{us1PubToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "R-01..R-05. Publisher id comes from the token, never from the request."
+              }
+            },
+            {
+              "name": "POST /api/v1/campaigns/{{us1CampaignId}}/participations — 2. Amine joins again (409)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409 Conflict', function () {",
+                      "    pm.response.to.have.status(409);",
+                      "});",
+                      "pm.test('ProblemDetail explains the refusal', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json.status).to.eql(409);",
+                      "    pm.expect(json.detail).to.include('already participates');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/campaigns/{{us1CampaignId}}/participations",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "campaigns",
+                    "{{us1CampaignId}}",
+                    "participations"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{us1PubToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "R-04: one participation per (publisher, campaign)."
+              }
+            },
+            {
+              "name": "POST /api/v1/campaigns/{{us1CampaignId}}/participations — 3. Advertiser Salma tries to join (403)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 403 Forbidden', function () {",
+                      "    pm.response.to.have.status(403);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/campaigns/{{us1CampaignId}}/participations",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "campaigns",
+                    "{{us1CampaignId}}",
+                    "participations"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{us1AdvToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "R-01: only ROLE_PUBLISHER may join."
+              }
+            },
+            {
+              "name": "POST /api/v1/campaigns/{{us1CampaignId}}/participations — 4. No token (401)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 401 Unauthorized', function () {",
+                      "    pm.response.to.have.status(401);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/campaigns/{{us1CampaignId}}/participations",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "campaigns",
+                    "{{us1CampaignId}}",
+                    "participations"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            },
+            {
+              "name": "POST /api/v1/campaigns/999999/participations — 5. Unknown campaign (404)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 404 Not Found', function () {",
+                      "    pm.response.to.have.status(404);",
+                      "});",
+                      "pm.test('ProblemDetail explains the refusal', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json.status).to.eql(404);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/campaigns/999999/participations",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "campaigns",
+                    "999999",
+                    "participations"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{us1PubToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "R-03: campaign must exist."
+              }
+            },
+            {
+              "name": "POST /api/v1/campaigns/{{us1CampaignId}}/participations — 6. Nora, PENDING publisher (409)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409 Conflict', function () {",
+                      "    pm.response.to.have.status(409);",
+                      "});",
+                      "pm.test('ProblemDetail explains the refusal', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json.status).to.eql(409);",
+                      "    pm.expect(json.detail).to.include('is not ACTIVE');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/campaigns/{{us1CampaignId}}/participations",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "campaigns",
+                    "{{us1CampaignId}}",
+                    "participations"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{us1PendingToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "R-02: publisher must be ACTIVE."
+              }
+            },
+            {
+              "name": "POST /api/v1/campaigns/{{us1DraftCampaignId}}/participations — 7. Campaign not ACTIVE (409)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409 Conflict', function () {",
+                      "    pm.response.to.have.status(409);",
+                      "});",
+                      "pm.test('ProblemDetail explains the refusal', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json.status).to.eql(409);",
+                      "    pm.expect(json.detail).to.include('is not ACTIVE');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/campaigns/{{us1DraftCampaignId}}/participations",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "campaigns",
+                    "{{us1DraftCampaignId}}",
+                    "participations"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{us1PubToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "R-03: campaign must be ACTIVE."
               }
             }
           ]
