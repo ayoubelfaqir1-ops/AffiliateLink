@@ -6,11 +6,13 @@ import ma.youcode.affiliatelink.profile.dto.CreatePublisherRequest;
 import ma.youcode.affiliatelink.profile.dto.PublisherResponse;
 import ma.youcode.affiliatelink.profile.entity.enums.ProfileStatus;
 import ma.youcode.affiliatelink.profile.service.PublisherService;
+import ma.youcode.affiliatelink.security.service.JwtService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -21,6 +23,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -35,6 +39,12 @@ class PublisherControllerTest {
 
     @MockitoBean
     private PublisherService publisherService;
+
+    @MockitoBean
+    private JwtService jwtService;
+
+    @MockitoBean
+    private UserDetailsService userDetailsService;
 
     @Test
     @DisplayName("POST /api/publishers - Should return 201 Created when payload is valid")
@@ -67,6 +77,8 @@ class PublisherControllerTest {
 
         // WHEN & THEN
         mockMvc.perform(post("/api/publishers")
+                        .with(user("admin").roles("ADMIN"))
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(jsonPayload))
                 .andExpect(status().isCreated())
@@ -94,6 +106,8 @@ class PublisherControllerTest {
 
         // WHEN & THEN
         mockMvc.perform(post("/api/publishers")
+                        .with(user("admin").roles("ADMIN"))
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(invalidPayload))
                 .andExpect(status().isBadRequest())
@@ -123,7 +137,7 @@ class PublisherControllerTest {
         when(publisherService.getAllPublishers()).thenReturn(publishers);
 
         // WHEN & THEN
-        mockMvc.perform(get("/api/publishers"))
+        mockMvc.perform(get("/api/publishers").with(user("admin").roles("ADMIN")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2))
                 .andExpect(jsonPath("$[0].id").value(1))
@@ -146,7 +160,7 @@ class PublisherControllerTest {
         when(publisherService.getPublisherById(1L)).thenReturn(response);
 
         // WHEN & THEN
-        mockMvc.perform(get("/api/publishers/1"))
+        mockMvc.perform(get("/api/publishers/1").with(user("admin").roles("ADMIN")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.firstName").value("John"));
@@ -162,7 +176,7 @@ class PublisherControllerTest {
                 .thenThrow(new ResourceNotFoundException("Publisher not found with id: 999"));
 
         // WHEN & THEN
-        mockMvc.perform(get("/api/publishers/999"))
+        mockMvc.perform(get("/api/publishers/999").with(user("admin").roles("ADMIN")))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.detail").value("Publisher not found with id: 999"));
 
