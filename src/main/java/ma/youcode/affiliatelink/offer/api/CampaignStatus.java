@@ -1,4 +1,4 @@
-package ma.youcode.affiliatelink.offer.entity.enums;
+package ma.youcode.affiliatelink.offer.api;
 
 public enum CampaignStatus {
     DRAFT,

@@ -1,7 +1,7 @@
 package ma.youcode.affiliatelink.offer.dto;
 
-import ma.youcode.affiliatelink.offer.entity.enums.CampaignStatus;
-import ma.youcode.affiliatelink.offer.entity.enums.PayoutModel;
+import ma.youcode.affiliatelink.offer.api.CampaignStatus;
+import ma.youcode.affiliatelink.offer.api.PayoutModel;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;

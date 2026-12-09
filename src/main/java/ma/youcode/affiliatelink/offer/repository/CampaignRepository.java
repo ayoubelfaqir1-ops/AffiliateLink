@@ -1,7 +1,9 @@
 package ma.youcode.affiliatelink.offer.repository;
 
 import ma.youcode.affiliatelink.offer.entity.Campaign;
-import ma.youcode.affiliatelink.offer.entity.enums.CampaignStatus;
+import ma.youcode.affiliatelink.offer.api.CampaignStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
@@ -11,5 +13,6 @@ public interface CampaignRepository extends JpaRepository<Campaign, Long> {
     List<Campaign> findByStatus(CampaignStatus status);
     Optional<Campaign> findByOffreIdAndStatus(Long offerId, CampaignStatus status);
     List<Campaign> findByOffreAdvertiserIdAndStatus(Long advertiserId, CampaignStatus status);
+    Page<Campaign> findByOffreAdvertiserId(Long advertiserId, Pageable pageable);
 }
 

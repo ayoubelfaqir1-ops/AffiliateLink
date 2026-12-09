@@ -15,5 +15,7 @@ public interface CampaignMapper {
     Campaign toEntity(CreateCampaignRequest request);
 
     @Mapping(target = "offerId", source = "offre.id")
+    @Mapping(target = "advertiserId", source = "offre.advertiserId")
+    @Mapping(target = "landingUrl", source = "offre.landingUrl")
     CampaignDto toDto(Campaign campaign);
 }

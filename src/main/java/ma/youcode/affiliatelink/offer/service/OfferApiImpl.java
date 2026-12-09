@@ -3,10 +3,12 @@ package ma.youcode.affiliatelink.offer.service;
 import lombok.RequiredArgsConstructor;
 import ma.youcode.affiliatelink.common.exception.ResourceNotFoundException;
 import ma.youcode.affiliatelink.offer.api.CampaignDto;
+import ma.youcode.affiliatelink.offer.api.CampaignStatus;
 import ma.youcode.affiliatelink.offer.api.OfferApi;
-import ma.youcode.affiliatelink.offer.entity.enums.CampaignStatus;
 import ma.youcode.affiliatelink.offer.mapper.CampaignMapper;
 import ma.youcode.affiliatelink.offer.repository.CampaignRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,5 +32,11 @@ public class OfferApiImpl implements OfferApi {
         return campaignRepository.findById(id)
             .map(campaign -> campaign.getStatus() == CampaignStatus.ACTIVE)
             .orElse(false);
+    }
+
+    @Override
+    public Page<CampaignDto> getCampaignsByAdvertiser(Long advertiserId, Pageable pageable) {
+        return campaignRepository.findByOffreAdvertiserId(advertiserId, pageable)
+            .map(campaignMapper::toDto);
     }
 }

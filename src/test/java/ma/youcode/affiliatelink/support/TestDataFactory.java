@@ -2,7 +2,7 @@ package ma.youcode.affiliatelink.support;
 
 import ma.youcode.affiliatelink.common.enums.Niche;
 import ma.youcode.affiliatelink.offer.entity.Campaign;
-import ma.youcode.affiliatelink.offer.entity.enums.PayoutModel;
+import ma.youcode.affiliatelink.offer.api.PayoutModel;
 import ma.youcode.affiliatelink.profile.entity.Advertiser;
 import ma.youcode.affiliatelink.profile.entity.Publisher;
 

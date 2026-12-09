@@ -1,12 +1,14 @@
 package ma.youcode.affiliatelink.offer.service;
 
+import ma.youcode.affiliatelink.common.enums.Niche;
 import ma.youcode.affiliatelink.common.exception.BusinessRuleException;
 import ma.youcode.affiliatelink.common.exception.ResourceNotFoundException;
 import ma.youcode.affiliatelink.offer.dto.CampaignResponse;
 import ma.youcode.affiliatelink.offer.dto.UpdateCampaignStatusRequest;
 import ma.youcode.affiliatelink.offer.entity.Campaign;
-import ma.youcode.affiliatelink.offer.entity.enums.CampaignStatus;
-import ma.youcode.affiliatelink.offer.entity.enums.PayoutModel;
+import ma.youcode.affiliatelink.offer.api.CampaignStatus;
+import ma.youcode.affiliatelink.offer.api.PayoutModel;
+import ma.youcode.affiliatelink.offer.entity.Offre;
 import ma.youcode.affiliatelink.offer.mapper.CampaignMapper;
 import ma.youcode.affiliatelink.offer.repository.CampaignRepository;
 import ma.youcode.affiliatelink.support.TestDataFactory;
@@ -18,6 +20,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.access.AccessDeniedException;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -128,8 +131,22 @@ class CampaignServiceTest {
         void shouldThrowWhenNotFound() {
             when(campaignRepository.findById(TestFixtures.NON_EXISTING_ID)).thenReturn(Optional.empty());
 
-            assertThatThrownBy(() -> campaignService.updateStatus(TestFixtures.NON_EXISTING_ID, new UpdateCampaignStatusRequest(CampaignStatus.ACTIVE)))
+            assertThatThrownBy(() -> campaignService.updateStatus(TestFixtures.NON_EXISTING_ID, new UpdateCampaignStatusRequest(CampaignStatus.ACTIVE), 1L))
                     .isInstanceOf(ResourceNotFoundException.class);
+        }
+
+        @Test
+        @DisplayName("R-43: non-owner changes campaign status → 403")
+        void shouldThrowAccessDeniedWhenNonOwnerUpdatesStatus() {
+            Offre offre = new Offre(10L, "Test Offer", "Description", "https://example.com", Niche.TECH);
+            Campaign campaign = TestDataFactory.aCampaign();
+            offre.addCampaign(campaign);
+
+            when(campaignRepository.findById(1L)).thenReturn(Optional.of(campaign));
+
+            assertThatThrownBy(() -> campaignService.updateStatus(1L, new UpdateCampaignStatusRequest(CampaignStatus.ACTIVE), 99L))
+                    .isInstanceOf(AccessDeniedException.class)
+                    .hasMessageContaining("own");
         }
     }
 }

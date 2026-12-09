@@ -40,11 +40,12 @@ public class SecurityConfig {
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
                 )
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/**", "/error").permitAll()
+                        .requestMatchers("/api/auth/**", "/r/**", "/error").permitAll()
                         .requestMatchers("/api/admin/**", "/api/advertisers/**", "/api/publishers/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/offres", "/api/offres/*/campaigns").hasRole("ADVERTISER")
                         .requestMatchers(HttpMethod.PUT, "/api/offres/**").hasRole("ADVERTISER")
                         .requestMatchers(HttpMethod.DELETE, "/api/offres/**").hasRole("ADVERTISER")
+                        .requestMatchers(HttpMethod.PATCH, "/api/campaigns/*/status").hasRole("ADVERTISER")
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)

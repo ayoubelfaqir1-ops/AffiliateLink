@@ -4,6 +4,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -13,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -20,6 +23,7 @@ import ma.youcode.affiliatelink.common.exception.BusinessRuleException;
 import ma.youcode.affiliatelink.common.exception.ResourceNotFoundException;
 import ma.youcode.affiliatelink.profile.dto.UpdateProfileStatusRequest;
 import ma.youcode.affiliatelink.profile.service.ProfileAdminService;
+import ma.youcode.affiliatelink.security.service.JwtService;
 
 @WebMvcTest(ProfileController.class)
 @DisplayName("Profile Module: ProfileController Web Slice Tests (@WebMvcTest)")
@@ -30,6 +34,12 @@ public class ProfileControllerTest {
 
     @MockitoBean
     private ProfileAdminService profileAdminService;
+
+    @MockitoBean
+    private JwtService jwtService;
+
+    @MockitoBean
+    private UserDetailsService userDetailsService;
 
     @Test
     @DisplayName("PATCH /api/admin/profiles/{id}/status - Should return 204 No Content when transition is valid")
@@ -43,6 +53,8 @@ public class ProfileControllerTest {
 
         // WHEN & THEN
         mockMvc.perform(patch("/api/admin/profiles/1/status")
+                        .with(user("admin").roles("ADMIN"))
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(jsonPayload))
                 .andExpect(status().isNoContent());
@@ -65,6 +77,8 @@ public class ProfileControllerTest {
 
         // WHEN & THEN
         mockMvc.perform(patch("/api/admin/profiles/1/status")
+                        .with(user("admin").roles("ADMIN"))
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(jsonPayload))
                 .andExpect(status().isConflict())
@@ -86,6 +100,8 @@ public class ProfileControllerTest {
 
         // WHEN & THEN
         mockMvc.perform(patch("/api/admin/profiles/999/status")
+                        .with(user("admin").roles("ADMIN"))
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(jsonPayload))
                 .andExpect(status().isNotFound())
@@ -100,6 +116,8 @@ public class ProfileControllerTest {
 
         // WHEN & THEN
         mockMvc.perform(patch("/api/admin/profiles/1/status")
+                        .with(user("admin").roles("ADMIN"))
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(jsonPayload))
                 .andExpect(status().isBadRequest())
