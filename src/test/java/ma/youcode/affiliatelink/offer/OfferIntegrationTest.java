@@ -7,8 +7,8 @@ import ma.youcode.affiliatelink.offer.dto.CreateCampaignRequest;
 import ma.youcode.affiliatelink.offer.dto.CreateOffreRequest;
 import ma.youcode.affiliatelink.offer.dto.OffreResponse;
 import ma.youcode.affiliatelink.offer.dto.UpdateCampaignStatusRequest;
-import ma.youcode.affiliatelink.offer.entity.enums.CampaignStatus;
-import ma.youcode.affiliatelink.offer.entity.enums.PayoutModel;
+import ma.youcode.affiliatelink.offer.api.CampaignStatus;
+import ma.youcode.affiliatelink.offer.api.PayoutModel;
 import ma.youcode.affiliatelink.offer.service.CampaignService;
 import ma.youcode.affiliatelink.offer.service.OffreService;
 import ma.youcode.affiliatelink.profile.dto.AdvertiserResponse;
@@ -145,7 +145,7 @@ class OfferIntegrationTest extends AbstractPostgresContainerTest {
                 PayoutModel.CPC,
                 new BigDecimal("1.00")
         ), advertiserId);
-        campaignService.updateStatus(campaign1.id(), new UpdateCampaignStatusRequest(CampaignStatus.ACTIVE));
+        campaignService.updateStatus(campaign1.id(), new UpdateCampaignStatusRequest(CampaignStatus.ACTIVE), advertiserId);
 
         // Create Campaign 2 (starts in DRAFT)
         CampaignResponse campaign2 = offreService.createCampaign(offer.id(), new CreateCampaignRequest(
@@ -160,7 +160,8 @@ class OfferIntegrationTest extends AbstractPostgresContainerTest {
         // WHEN: Activate Campaign 2
         CampaignResponse activatedCampaign2 = campaignService.updateStatus(
                 campaign2.id(),
-                new UpdateCampaignStatusRequest(CampaignStatus.ACTIVE)
+                new UpdateCampaignStatusRequest(CampaignStatus.ACTIVE),
+                advertiserId
         );
 
         // THEN: Campaign 2 is ACTIVE
