@@ -15,6 +15,8 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.net.URI;
 
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -44,7 +46,10 @@ class RedirectControllerTest {
         URI target = URI.create("https://brand.example.com/offer?aff_click_id=11111111-1111-1111-1111-111111111111");
         when(trackingService.trackAndResolveRedirect("abc1234567", "203.0.113.5")).thenReturn(target);
 
-        mockMvc.perform(get("/r/abc1234567").header("X-Forwarded-For", "203.0.113.5, 10.0.0.1"))
+        mockMvc.perform(get("/r/abc1234567").with(req -> {
+                    req.setRemoteAddr("203.0.113.5");
+                    return req;
+                }))
                 .andExpect(status().isFound())
                 .andExpect(header().string("Location", target.toString()));
 
@@ -52,10 +57,28 @@ class RedirectControllerTest {
     }
 
     @Test
+    @DisplayName("R-10: a client-supplied X-Forwarded-For header is ignored (cannot be used to fake a new visitor)")
+    void forwardedHeaderFromClientIsIgnored() throws Exception {
+        URI target = URI.create("https://brand.example.com/offer?aff_click_id=11111111-1111-1111-1111-111111111111");
+        when(trackingService.trackAndResolveRedirect("abc1234567", "203.0.113.5")).thenReturn(target);
+
+        mockMvc.perform(get("/r/abc1234567")
+                        .header("X-Forwarded-For", "6.6.6.6")
+                        .with(req -> {
+                            req.setRemoteAddr("203.0.113.5");
+                            return req;
+                        }))
+                .andExpect(status().isFound());
+
+        verify(trackingService).trackAndResolveRedirect("abc1234567", "203.0.113.5");
+        verify(trackingService, never()).trackAndResolveRedirect(eq("abc1234567"), eq("6.6.6.6"));
+    }
+
+    @Test
     @DisplayName("GET /r/{code} - Returns 404 Not Found when link is unknown or inactive")
     void shouldReturn404WhenNotFound() throws Exception {
         when(trackingService.trackAndResolveRedirect("missing", "127.0.0.1"))
-                .thenThrow(new ResourceNotFoundException("Affiliate link not found: missing"));
+                .thenThrow(new ResourceNotFoundException("Affiliate link not found"));
 
         mockMvc.perform(get("/r/missing").with(req -> {
             req.setRemoteAddr("127.0.0.1");

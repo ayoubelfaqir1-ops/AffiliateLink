@@ -16,10 +16,11 @@ public class IpHashService {
     private final SecretKeySpec keySpec;
 
     public IpHashService(AffiliateProperties properties) {
-        this.keySpec = new SecretKeySpec(
-                properties.ipHashSecret().getBytes(StandardCharsets.UTF_8),
-                ALGORITHM
-        );
+        String secret = properties.ipHashSecret();
+        if (secret == null || secret.isBlank()) {
+            throw new IllegalStateException("affiliate.ip-hash-secret (AFFILIATE_IP_HASH_SECRET) must be set");
+        }
+        this.keySpec = new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), ALGORITHM);
     }
 
     public String hash(String ipAddress) {
