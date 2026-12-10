@@ -53,7 +53,7 @@ class ParticipationServiceTest {
     void setUp() {
         service = new ParticipationService(
                 participationRepository, offerApi, publisherApi, linkCodeGenerator,
-                new AffiliateProperties(BASE_URL), Clock.fixed(NOW, ZoneOffset.UTC));
+                new AffiliateProperties(BASE_URL, "test-secret"), Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     private static CampaignDto campaign(CampaignStatus status) {
