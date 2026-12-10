@@ -1,0 +1,1177 @@
+{
+  "info": {
+    "_postman_id": "c0000002-0000-4000-8000-000000000002",
+    "name": "02 · AffiliateLink Offer & Campaign",
+    "description": "Offers, tags, search specifications, and Campaign lifecycle endpoints.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{authToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8081",
+      "type": "string"
+    },
+    {
+      "key": "authToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "advertiserId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "offreId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "campaignId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "demoEmail",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "demoPublisherEmail",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "demoAdvertiserId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "demoPublisherId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "demoOffreId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "demoCampaignId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "demoStartDate",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "demoEndDate",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "demoPastDate",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Happy Paths",
+      "description": "Nominal happy-path requests grouped by resource.",
+      "item": [
+        {
+          "name": "Offers",
+          "item": [
+            {
+              "name": "POST /api/offres — Create offer for ACTIVE advertiser (201)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201 Created', function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('OffreResponse returned and saved', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.all.keys('id', 'advertiserId', 'title', 'description', 'landingUrl', 'niche', 'createdAt', 'tags', 'campaigns');",
+                      "    pm.collectionVariables.set('offreId', String(json.id));",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Summer Hosting Deal\",\n  \"description\": \"50% off managed cloud hosting\",\n  \"landingUrl\": \"https://maghrebcloud.example.com/summer\",\n  \"niche\": \"TECH\",\n  \"tags\": [\"Cloud\", \"Hosting\"]\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/offres",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "offres"
+                  ]
+                },
+                "description": "Creates an offer for the authenticated `ACTIVE` advertiser (ID derived from the JWT, never the body)."
+              }
+            },
+            {
+              "name": "GET /api/offres — Search offers with filters & pagination (200)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Spring Page structure is present', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json.content).to.be.an('array');",
+                      "    pm.expect(json).to.have.property('totalElements');",
+                      "    pm.expect(json).to.have.property('totalPages');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/offres?niche=TECH&advertiserId={{advertiserId}}&tag=cloud&keyword=Hosting&page=0&size=10",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "offres"
+                  ],
+                  "query": [
+                    {
+                      "key": "niche",
+                      "value": "TECH"
+                    },
+                    {
+                      "key": "advertiserId",
+                      "value": "{{advertiserId}}"
+                    },
+                    {
+                      "key": "tag",
+                      "value": "cloud"
+                    },
+                    {
+                      "key": "keyword",
+                      "value": "Hosting"
+                    },
+                    {
+                      "key": "page",
+                      "value": "0"
+                    },
+                    {
+                      "key": "size",
+                      "value": "10"
+                    }
+                  ]
+                },
+                "description": "Searches offers using optional filters (`niche`, `advertiserId`, `tag`, `keyword`) and pagination."
+              }
+            },
+            {
+              "name": "GET /api/offres/{{offreId}} — Get offer by ID (200)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Offer ID matches', function () {",
+                      "    pm.expect(String(pm.response.json().id)).to.eql(pm.collectionVariables.get('offreId'));",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/offres/{{offreId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "offres",
+                    "{{offreId}}"
+                  ]
+                },
+                "description": "Fetches a single offer by ID."
+              }
+            },
+            {
+              "name": "PUT /api/offres/{{offreId}} — Update offer & replace tags (200)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Offer fields and tags updated', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json.title).to.eql('Summer Hosting Deal Updated');",
+                      "    pm.expect(json.tags).to.include('devops');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Summer Hosting Deal Updated\",\n  \"description\": \"Updated 60% discount\",\n  \"landingUrl\": \"https://maghrebcloud.example.com/summer-v2\",\n  \"niche\": \"TECH\",\n  \"tags\": [\"DevOps\", \"Cloud\"]\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/offres/{{offreId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "offres",
+                    "{{offreId}}"
+                  ]
+                },
+                "description": "Updates offer metadata and replaces its tag set."
+              }
+            },
+            {
+              "name": "POST /api/offres/{{offreId}}/campaigns — Create campaign (201)",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const today = new Date();",
+                      "const start = new Date(today.getTime() + 86400000);",
+                      "const end = new Date(today.getTime() + 30 * 86400000);",
+                      "pm.collectionVariables.set('demoStartDate', start.toISOString().slice(0, 10));",
+                      "pm.collectionVariables.set('demoEndDate', end.toISOString().slice(0, 10));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201 Created', function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('CampaignResponse returned in DRAFT status', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.all.keys('id', 'name', 'startDate', 'endDate', 'budget', 'payoutModel', 'payoutValue', 'status');",
+                      "    pm.expect(json.status).to.eql('DRAFT');",
+                      "    pm.collectionVariables.set('campaignId', String(json.id));",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Summer Promo CPC\",\n  \"startDate\": \"{{demoStartDate}}\",\n  \"endDate\": \"{{demoEndDate}}\",\n  \"budget\": 2500.00,\n  \"payoutModel\": \"CPC\",\n  \"payoutValue\": 0.75\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/offres/{{offreId}}/campaigns",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "offres",
+                    "{{offreId}}",
+                    "campaigns"
+                  ]
+                },
+                "description": "Creates a campaign under `{{offreId}}` with dynamic future dates."
+              }
+            },
+            {
+              "name": "DELETE /api/offres/{{offreId}} — Delete own offer (204)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 204 No Content', function () {",
+                      "    pm.response.to.have.status(204);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/offres/{{offreId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "offres",
+                    "{{offreId}}"
+                  ]
+                },
+                "description": "Deletes an offer owned by the authenticated `ADVERTISER`."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Campaigns",
+          "item": [
+            {
+              "name": "GET /api/campaigns — List all campaigns (200)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response is an array of campaigns', function () {",
+                      "    pm.expect(pm.response.json()).to.be.an('array');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/campaigns",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "campaigns"
+                  ]
+                },
+                "description": "Lists all campaigns across offers."
+              }
+            },
+            {
+              "name": "GET /api/campaigns?status=ACTIVE — Filter campaigns by status (200)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('All returned campaigns are ACTIVE', function () {",
+                      "    const list = pm.response.json();",
+                      "    pm.expect(list).to.be.an('array');",
+                      "    list.forEach(c => pm.expect(c.status).to.eql('ACTIVE'));",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/campaigns?status=ACTIVE",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "campaigns"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "ACTIVE"
+                    }
+                  ]
+                },
+                "description": "Filters campaigns by `CampaignStatus` (`DRAFT`, `ACTIVE`, `PAUSED`, `ENDED`)."
+              }
+            },
+            {
+              "name": "PATCH /api/campaigns/{{campaignId}}/status — Activate DRAFT campaign (204)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 204 No Content', function () {",
+                      "    pm.response.to.have.status(204);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"ACTIVE\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/campaigns/{{campaignId}}/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "campaigns",
+                    "{{campaignId}}",
+                    "status"
+                  ]
+                },
+                "description": "Activates a `DRAFT` (or `PAUSED`) campaign and auto-pauses any other currently `ACTIVE` campaign on the same offer."
+              }
+            },
+            {
+              "name": "PATCH /api/campaigns/{{campaignId}}/status — Pause ACTIVE campaign (204)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 204 No Content', function () {",
+                      "    pm.response.to.have.status(204);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"PAUSED\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/campaigns/{{campaignId}}/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "campaigns",
+                    "{{campaignId}}",
+                    "status"
+                  ]
+                },
+                "description": "Transitions `ACTIVE -> PAUSED`."
+              }
+            },
+            {
+              "name": "PATCH /api/campaigns/{{campaignId}}/status — End campaign (204)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 204 No Content', function () {",
+                      "    pm.response.to.have.status(204);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"ENDED\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/campaigns/{{campaignId}}/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "campaigns",
+                    "{{campaignId}}",
+                    "status"
+                  ]
+                },
+                "description": "Transitions `ACTIVE` or `PAUSED` to terminal state `ENDED`."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Edge Cases",
+      "description": "Validation errors, auth/RBAC checks, and business rule rejections.",
+      "item": [
+        {
+          "name": "Offers",
+          "item": [
+            {
+              "name": "GET /api/offres — Unauthenticated request rejected (401)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 401 Unauthorized', function () {",
+                      "    pm.response.to.have.status(401);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/offres",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "offres"
+                  ]
+                },
+                "description": "Unauthenticated request returns `401 Unauthorized`."
+              }
+            },
+            {
+              "name": "POST /api/offres — Validation error: invalid landingUrl & blank title (400)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400 Bad Request', function () {",
+                      "    pm.response.to.have.status(400);",
+                      "});",
+                      "pm.test('Errors map contains title and landingUrl', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json.errors).to.have.property('title');",
+                      "    pm.expect(json.errors).to.have.property('landingUrl');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"advertiserId\": {{advertiserId}},\n  \"title\": \"\",\n  \"landingUrl\": \"ftp://invalid-url.com\",\n  \"niche\": \"TECH\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/offres",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "offres"
+                  ]
+                },
+                "description": "`@Pattern` on `landingUrl` (must start with `http://` or `https://`) and `@NotBlank` on `title` return `400 Bad Request`."
+              }
+            },
+            {
+              "name": "PUT /api/offres/{{offreId}} — Another ADVERTISER forbidden (403)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 403 Forbidden', function () {",
+                      "    pm.response.to.have.status(403);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Hijacked Offer\",\n  \"description\": \"Attempted update by another advertiser\",\n  \"landingUrl\": \"https://example.com\",\n  \"niche\": \"TECH\",\n  \"tags\": [\"tech\"]\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/offres/{{offreId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "offres",
+                    "{{offreId}}"
+                  ]
+                },
+                "description": "Run with a different `ADVERTISER` token to verify `OffreService.assertOwnership` returns `403 Forbidden`."
+              }
+            },
+            {
+              "name": "DELETE /api/offres/{{offreId}} — Another ADVERTISER forbidden (403)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 403 Forbidden', function () {",
+                      "    pm.response.to.have.status(403);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/offres/{{offreId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "offres",
+                    "{{offreId}}"
+                  ]
+                },
+                "description": "Run with a different `ADVERTISER` token to verify `DELETE /api/offres/{id}` returns `403 Forbidden`."
+              }
+            },
+            {
+              "name": "POST /api/offres — Advertiser not ACTIVE (409)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409 Conflict', function () {",
+                      "    pm.response.to.have.status(409);",
+                      "});",
+                      "pm.test('Detail mentions advertiser is not ACTIVE', function () {",
+                      "    pm.expect(pm.response.json().detail).to.include('not ACTIVE');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"advertiserId\": {{demoAdvertiserId}},\n  \"title\": \"Suspended Advertiser Offer\",\n  \"landingUrl\": \"https://example.com\",\n  \"niche\": \"TECH\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/offres",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "offres"
+                  ]
+                },
+                "description": "Only `ACTIVE` advertisers may create offers (`demoAdvertiserId` is `SUSPENDED` after the demo, returning `409 Conflict`)."
+              }
+            },
+            {
+              "name": "GET /api/offres/999999 — Offer not found (404)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 404 Not Found', function () {",
+                      "    pm.response.to.have.status(404);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/offres/999999",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "offres",
+                    "999999"
+                  ]
+                },
+                "description": "Missing offer returns `404 Not Found`."
+              }
+            },
+            {
+              "name": "PUT /api/offres/999999 — Update non-existent offer (404)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 404 Not Found', function () {",
+                      "    pm.response.to.have.status(404);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Missing Offer\",\n  \"landingUrl\": \"https://example.com\",\n  \"niche\": \"TECH\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/offres/999999",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "offres",
+                    "999999"
+                  ]
+                },
+                "description": "Updating a missing offer returns `404 Not Found`."
+              }
+            },
+            {
+              "name": "POST /api/offres/{{offreId}}/campaigns — Validation error: non-positive budget (400)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400 Bad Request', function () {",
+                      "    pm.response.to.have.status(400);",
+                      "});",
+                      "pm.test('Errors map includes budget', function () {",
+                      "    pm.expect(pm.response.json().errors).to.have.property('budget');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Zero Budget\",\n  \"startDate\": \"{{demoStartDate}}\",\n  \"endDate\": \"{{demoEndDate}}\",\n  \"budget\": 0.00,\n  \"payoutModel\": \"CPC\",\n  \"payoutValue\": 0.50\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/offres/{{offreId}}/campaigns",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "offres",
+                    "{{offreId}}",
+                    "campaigns"
+                  ]
+                },
+                "description": "`@DecimalMin(\"0.01\")` on `budget` returns `400 Bad Request`."
+              }
+            },
+            {
+              "name": "POST /api/offres/{{offreId}}/campaigns — Business rule: endDate not after startDate (409)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409 Conflict', function () {",
+                      "    pm.response.to.have.status(409);",
+                      "});",
+                      "pm.test('Detail explains date rule', function () {",
+                      "    pm.expect(pm.response.json().detail).to.include('end date must be strictly after start date');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Inverted Dates\",\n  \"startDate\": \"{{demoEndDate}}\",\n  \"endDate\": \"{{demoStartDate}}\",\n  \"budget\": 1000.00,\n  \"payoutModel\": \"CPC\",\n  \"payoutValue\": 0.50\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/offres/{{offreId}}/campaigns",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "offres",
+                    "{{offreId}}",
+                    "campaigns"
+                  ]
+                },
+                "description": "`Campaign.validateDates` enforces `endDate.isAfter(startDate)` (`409 Conflict`)."
+              }
+            },
+            {
+              "name": "POST /api/offres/{{offreId}}/campaigns — Business rule: CPA_PERCENT > 100 (409)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409 Conflict', function () {",
+                      "    pm.response.to.have.status(409);",
+                      "});",
+                      "pm.test('Detail indicates invalid payout value', function () {",
+                      "    pm.expect(pm.response.json().detail).to.include('Invalid payout value');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Over 100 Percent\",\n  \"startDate\": \"{{demoStartDate}}\",\n  \"endDate\": \"{{demoEndDate}}\",\n  \"budget\": 1000.00,\n  \"payoutModel\": \"CPA_PERCENT\",\n  \"payoutValue\": 120.00\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/offres/{{offreId}}/campaigns",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "offres",
+                    "{{offreId}}",
+                    "campaigns"
+                  ]
+                },
+                "description": "`PayoutModel.CPA_PERCENT` rejects values above 100 (`409 Conflict`)."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Campaigns",
+          "item": [
+            {
+              "name": "GET /api/campaigns — Unauthenticated request rejected (401)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 401 Unauthorized', function () {",
+                      "    pm.response.to.have.status(401);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/campaigns",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "campaigns"
+                  ]
+                },
+                "description": "Unauthenticated request returns `401 Unauthorized`."
+              }
+            },
+            {
+              "name": "PATCH /api/campaigns/{{campaignId}}/status — Validation error: null status (400)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400 Bad Request', function () {",
+                      "    pm.response.to.have.status(400);",
+                      "});",
+                      "pm.test('Errors map includes status', function () {",
+                      "    pm.expect(pm.response.json().errors).to.have.property('status');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/campaigns/{{campaignId}}/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "campaigns",
+                    "{{campaignId}}",
+                    "status"
+                  ]
+                },
+                "description": "`@NotNull status` violation returns `400 Bad Request`."
+              }
+            },
+            {
+              "name": "PATCH /api/campaigns/999999/status — Campaign not found (404)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 404 Not Found', function () {",
+                      "    pm.response.to.have.status(404);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"ACTIVE\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/campaigns/999999/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "campaigns",
+                    "999999",
+                    "status"
+                  ]
+                },
+                "description": "Missing campaign returns `404 Not Found`."
+              }
+            },
+            {
+              "name": "PATCH /api/campaigns/{{campaignId}}/status — Invalid transition ENDED -> ACTIVE (409)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409 Conflict', function () {",
+                      "    pm.response.to.have.status(409);",
+                      "});",
+                      "pm.test('Detail explains disallowed transition', function () {",
+                      "    pm.expect(pm.response.json().detail).to.include('Cannot transition campaign');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"ACTIVE\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/campaigns/{{campaignId}}/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "campaigns",
+                    "{{campaignId}}",
+                    "status"
+                  ]
+                },
+                "description": "Assumes `{{campaignId}}` is `ENDED` (or `DRAFT` transitioning to `PAUSED`); `CampaignStatus.canTransitionTo` rejects it with `409 Conflict`."
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
