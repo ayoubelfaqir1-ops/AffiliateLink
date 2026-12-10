@@ -97,6 +97,10 @@
     {
       "key": "us2SecondClickId",
       "value": ""
+    },
+    {
+      "key": "us3ConversionId",
+      "value": ""
     }
   ],
   "item": [
@@ -895,6 +899,120 @@
               }
             }
           ]
+        },
+        {
+          "name": "US3 · Postback Declaration",
+          "item": [
+            {
+              "name": "POST /api/v1/postbacks — 1. Declare Sale CMD-1001 (201)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201 Created', function () { pm.response.to.have.status(201); });",
+                      "pm.test('Returns ConversionResponse', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.all.keys('id', 'clickId', 'orderId', 'type', 'amount', 'createdAt');",
+                      "    pm.expect(json.orderId).to.eql('CMD-1001');",
+                      "    pm.expect(json.type).to.eql('SALE');",
+                      "    pm.collectionVariables.set('us3ConversionId', String(json.id));",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{us1AdvToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"clickId\": \"{{us2ClickId}}\",\n  \"orderId\": \"CMD-1001\",\n  \"type\": \"SALE\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/postbacks",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "postbacks"
+                  ]
+                },
+                "description": "Scenario 3.1: Advertiser Salma declares a SALE conversion for `{{us2ClickId}}` and order `CMD-1001`."
+              }
+            },
+            {
+              "name": "POST /api/v1/postbacks — 2. Retry Same Postback CMD-1001 (200 Idempotent)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200 OK (idempotent retry)', function () { pm.response.to.have.status(200); });",
+                      "pm.test('Returns the exact same conversion id', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(String(json.id)).to.eql(pm.collectionVariables.get('us3ConversionId'));",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{us1AdvToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"clickId\": \"{{us2ClickId}}\",\n  \"orderId\": \"CMD-1001\",\n  \"type\": \"SALE\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/postbacks",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "postbacks"
+                  ]
+                },
+                "description": "Scenario 3.2: Retrying the same `(advertiserId, orderId)` returns `200 OK` without creating a duplicate."
+              }
+            }
+          ]
         }
       ]
     },
@@ -1218,6 +1336,196 @@
                   ]
                 },
                 "description": "Scenario 2.1 #2: Unknown affiliate code returns `404`."
+              }
+            }
+          ]
+        },
+        {
+          "name": "US3 · Edge Cases",
+          "item": [
+            {
+              "name": "POST /api/v1/postbacks — 1. Unknown clickId (404)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 404 Not Found', function () { pm.response.to.have.status(404); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{us1AdvToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"clickId\": \"00000000-0000-0000-0000-000000000999\",\n  \"orderId\": \"CMD-UNKNOWN-404\",\n  \"type\": \"SALE\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/postbacks",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "postbacks"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "POST /api/v1/postbacks — 2. Type Mismatch SIGNUP on CPA_FIXED (409)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409 Conflict', function () { pm.response.to.have.status(409); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{us1AdvToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"clickId\": \"{{us2ClickId}}\",\n  \"orderId\": \"CMD-MISMATCH-409\",\n  \"type\": \"SIGNUP\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/postbacks",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "postbacks"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "POST /api/v1/postbacks — 3. Publisher Forbidden (403)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 403 Forbidden', function () { pm.response.to.have.status(403); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{us1PubToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"clickId\": \"{{us2ClickId}}\",\n  \"orderId\": \"CMD-PUB-403\",\n  \"type\": \"SALE\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/postbacks",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "postbacks"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "POST /api/v1/postbacks — 4. Missing Token (401)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 401 Unauthorized', function () { pm.response.to.have.status(401); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"clickId\": \"{{us2ClickId}}\",\n  \"orderId\": \"CMD-NOAUTH-401\",\n  \"type\": \"SALE\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/postbacks",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "postbacks"
+                  ]
+                }
               }
             }
           ]

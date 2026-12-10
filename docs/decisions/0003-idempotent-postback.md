@@ -31,9 +31,12 @@ Option 1.
   409 age / type / campaign → reserve budget → insert conversion + commission → 201.
 - The duplicate check runs **before** ownership and window checks, so a retry always gets the same
   answer even if the click has since aged past 30 days.
-- A concurrent duplicate that loses the race hits the unique constraint: catch
-  `DataIntegrityViolationException`, re-read the winner, answer 200. Its budget reservation is rolled
-  back with the failed transaction.
+- A concurrent duplicate that loses the race must not use "catch `DataIntegrityViolationException`":
+  PostgreSQL aborts the whole transaction after a constraint violation, so the winner could no longer be
+  re-read and (US4) the budget reservation would be lost. The insert is a native
+  `INSERT ... ON CONFLICT (advertiser_id, order_id) DO NOTHING` (`ConversionRepository.insertIfAbsent`):
+  1 row = created (201), 0 rows = a concurrent identical postback won → re-read it and answer 200.
+  US4 must only create the commission / reserve budget when 1 row was inserted.
 - A resend with the same `orderId` but different `clickId`/`type` returns the original conversion
   (logged at WARN); it is not treated as an error.
 - Tests: duplicate → 200 and counts unchanged (R-12); concurrent duplicates on PostgreSQL → one row.

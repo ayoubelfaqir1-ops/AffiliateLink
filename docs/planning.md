@@ -79,9 +79,9 @@ right after US3 if time allows — it only depends on the postback endpoint exis
 
 ### Per-story sub-task notes (only what is non-obvious)
 
-- **US2:** HMAC helper + test that no clear IP reaches DB or logs (R-09); redirect also calls
-  `OfferApi.isCampaignActive` (D-11); append `aff_click_id` with `UriComponentsBuilder` (landing URL may already have a query string).
-- **US3:** idempotence first (ADR-0003); catch unique-constraint race → 200.
+- **US2:** HMAC helper + test that no clear IP reaches DB or logs (R-09); redirect reads the campaign once with
+  `OfferApi.getCampaignById` (D-11); append `aff_click_id` with `UriComponentsBuilder` (landing URL may already have a query string).
+- **US3:** idempotence first (ADR-0003); race handled with `INSERT ... ON CONFLICT DO NOTHING` → 200 (not a caught exception: PostgreSQL aborts the transaction).
 - **US4:** `BudgetService` + PostgreSQL concurrency test (ADR-0001, T-06); wire CPC into the click path.
 - **US5:** `@Version` on commission → 409 on concurrent decisions (D-21); release under the ledger lock.
 - **US6:** grouped aggregate queries per page, assert query count (T-09).
