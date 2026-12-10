@@ -14,7 +14,7 @@ How to configure, run, ship and debug AffiliateLink. Local setup commands are in
 | `DATABASE_USER` | Yes (dev) | `postgres` | Its user |
 | `DATABASE_PASSWORD` | Yes (dev) | `postgres` | Its password |
 | `JWT_SECRET` | Yes | ≥ 32 random chars | HS256 signing key (`jwt.secret`); startup fails if missing |
-| `AFFILIATE_IP_HASH_SECRET` | Yes, **planned** (FND story) | ≥ 32 random chars | HMAC key for click IP hashing (D-13). Changing it breaks the 10-minute billable lookup for recent clicks only |
+| `AFFILIATE_IP_HASH_SECRET` | Yes | ≥ 32 random chars | HMAC key for click IP hashing (D-13). Changing it breaks the 10-minute billable lookup for recent clicks only |
 | `SPRING_DATASOURCE_URL` / `_USERNAME` / `_PASSWORD` | Yes (prod) | `jdbc:postgresql://db:5432/affiliatelink` | Needed outside dev: the Docker Compose integration is an optional dependency and is not in the packaged jar |
 
 Non-secret settings stay in `application.yaml`: port `8081`, token lifetimes

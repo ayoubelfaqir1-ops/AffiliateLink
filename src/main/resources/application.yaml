@@ -12,6 +12,7 @@ spring:
       enabled: ALWAYS
 server:
   port: 8081
+  forward-headers-strategy: native
 
 logging:
   file:
@@ -29,3 +30,4 @@ jwt:
 
 affiliate:
   public-base-url: ${AFFILIATE_PUBLIC_BASE_URL:http://localhost:8081}
+  ip-hash-secret: ${AFFILIATE_IP_HASH_SECRET}
