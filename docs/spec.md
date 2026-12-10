@@ -68,6 +68,7 @@ R-01..R-05 · **201**
 - Given Amine's active link, when a visitor opens it, then 302 `Location: <landingUrl>?aff_click_id=<uuid>` and a click is stored (IP hashed).
 - Given an unknown code, then 404 and no click stored.
 - Given a deactivated participation or a non-ACTIVE campaign, then 404 and no click stored.
+- Given an `ACTIVE` campaign whose end date has passed (or whose start date is in the future), then 404 and no click stored; the end date itself still redirects.
 - Given a billable click from the same IP on the same link 2 minutes ago, then 302 with a new `aff_click_id`, click stored as non-billable.
 - Given the last billable click was 15 minutes ago, then the click is billable.
 - Given a CPC campaign and a billable click, then one `EN_ATTENTE` commission is created (F-04); a non-billable click creates none.
@@ -138,7 +139,7 @@ R-26..R-29 · **200**
 | R-04 | At most one participation per (publisher, campaign) (409, DB unique constraint). | F-01 | US1 |
 | R-05 | Publisher id always comes from the token; each participation gets a unique random 10-char base62 code. | F-01 | US1 |
 | R-06 | `GET /r/{code}` is public and answers 302 to the offer landing URL with `aff_click_id=<clickId>` appended. | F-02 | US2 |
-| R-07 | Unknown code, deactivated participation or non-`ACTIVE` campaign → 404, nothing stored. | F-02, F-08 | US2 |
+| R-07 | Unknown code, deactivated participation, non-`ACTIVE` campaign, or `ACTIVE` campaign outside its start/end dates (both inclusive, UTC day) → 404, nothing stored. | F-02, F-08 | US2 |
 | R-08 | Every redirected click is stored with a random UUID `clickId`. | F-02 | US2 |
 | R-09 | The IP is never stored or logged in clear: only HMAC-SHA256(ip, secret). | F-02 | US2 |
 | R-10 | A click is billable unless a billable click exists for the same (ip hash, participation) in the last 10 minutes; non-billable clicks still redirect. | F-02 | US2 |
@@ -215,3 +216,6 @@ Participation: `active=true` on join; `false` on campaign `PAUSED`/`ENDED`; back
 4. Same `orderId` resent with a different `clickId`/`type`: assumed 200 with the original conversion (key = advertiser + orderId).
 5. Who may pause a campaign — the owning advertiser only, or also admins? Assumed owner only (R-43).
 6. Can a campaign's budget change after creation? Assumed no (no endpoint); the affiliate budget ledger copies it on first use.
+7. A campaign past its `endDate` keeps status `ACTIVE` until someone changes it (no scheduler yet). US2 compensates by checking the dates on every click (D-28). Follow-up: a scheduled job in `offer` that moves expired campaigns to `ENDED` (which then deactivates links, R-38), and/or the redirect asking `offer` to end a campaign it finds expired.
+8. Should publishers be warned before a campaign ends (e.g. one day before)? Idea: daily job in `offer` publishes a `CampaignEndingSoon` event (contract in `offer.api`, ADR-0002); `affiliate` listens and notifies the publishers of the campaign's active participations. Needs a notification channel, which the project does not have yet.
+9. What should a visitor get when a link is no longer valid (ended/paused campaign)? Assumed 404 (R-07). Ad networks usually redirect to a fallback URL instead (unpaid, nothing recorded) and tell the publisher; a fallback redirect would replace the 404 for the inactive-campaign case only. Undecided.

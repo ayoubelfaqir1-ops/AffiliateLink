@@ -20,7 +20,7 @@ To change a decision, add a new line/ADR and mark the old one `Superseded`.
 | D-08 | New endpoints use `/api/v1/...` (brief); existing `/api/offres`, `/api/campaigns` unchanged | Follow the brief without breaking the existing API and Postman collection | Proposed |
 | D-09 | Check order 401 → 403 role → 429 → 400 → (idempotence) → 404 → 403 owner → 409 | Deterministic, testable responses | Proposed |
 | D-10 | Unknown campaign on join → 404 (not 409) | Consistent with the rest of the API | Proposed |
-| D-11 | Redirect checks participation `active` **and** `OfferApi.isCampaignActive` | Closes the async gap before F-08 events land; one PK lookup per click | Proposed |
+| D-11 | Redirect checks participation `active` **and** the campaign status, read from one `OfferApi.getCampaignById` call (the same call gives the landing URL) | Closes the async gap before F-08 events land; one lookup per click instead of two | Accepted |
 | D-12 | One `Clock` bean (UTC); new timestamps are `Instant`/`TIMESTAMPTZ` | Testable 10-min/30-day windows; no timezone ambiguity | Proposed |
 | D-13 | IP hashed with HMAC-SHA256 and secret `AFFILIATE_IP_HASH_SECRET` | A plain SHA-256 of an IPv4 is brute-forceable in seconds | Proposed |
 | D-14 | Link code: 10 chars base62 from `SecureRandom`, unique constraint, retry on collision | Unguessable, short, URL-safe | Proposed |
@@ -37,3 +37,5 @@ To change a decision, add a new line/ADR and mark the old one `Superseded`.
 | D-25 | Budget ledger copies the campaign budget on first use | Campaign budgets can't be edited today; revisit if that changes | Proposed |
 | D-26 | Rate limit counts every postback before validation, duplicates included | Matches scenario 7.1; protects the platform from any flood | Proposed |
 | D-27 | `server.forward-headers-strategy: native`; client IP = `request.getRemoteAddr()` | Real visitor IP behind a proxy; lets Postman simulate visitors from localhost; only trusted (internal) proxies are honoured | Proposed |
+| D-28 | The redirect also rejects an `ACTIVE` campaign outside its start/end dates (inclusive, UTC day of the `Clock`) → 404 | Nothing ends a campaign when its date passes yet, so a stale `ACTIVE` would keep redirecting; scheduled job and fallback redirect are open questions 7 and 9 | Accepted |
+| D-29 | The redirect only follows `http`/`https` landing URLs; every redirect rejection uses the same 404 message and logs neither the link code nor the IP | Advertiser-typed URLs must not become `javascript:`/`file:` redirects; a visitor can't learn which case failed; no log injection | Accepted |
