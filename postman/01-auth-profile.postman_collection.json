@@ -1,0 +1,1673 @@
+{
+  "info": {
+    "_postman_id": "c0000001-0000-4000-8000-000000000001",
+    "name": "01 · AffiliateLink Auth & Profile",
+    "description": "Auth & Registration, Advertisers, Publishers, and Admin Profile management endpoints.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{authToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8081",
+      "type": "string"
+    },
+    {
+      "key": "authToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "refreshToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "advertiserId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "publisherId",
+      "value": "2",
+      "type": "string"
+    },
+    {
+      "key": "demoEmail",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "demoPublisherEmail",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Happy Paths",
+      "description": "Nominal happy-path requests grouped by resource.",
+      "item": [
+        {
+          "name": "Auth & Registration",
+          "item": [
+            {
+              "name": "POST /api/auth/register/advertiser — Register advertiser (201)",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('demoEmail', `adv.${Date.now()}@example.com`);"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201 Created', function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response contains RegisterResponse fields', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.all.keys('id', 'email', 'role', 'status', 'createdAt');",
+                      "    pm.expect(json.role).to.eql('ADVERTISER');",
+                      "    pm.expect(json.status).to.eql('PENDING');",
+                      "    pm.collectionVariables.set('advertiserId', String(json.id));",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{demoEmail}}\",\n  \"password\": \"StrongPass123\",\n  \"companyName\": \"Atlas Commerce\",\n  \"sector\": \"E-Commerce\",\n  \"website\": \"https://atlas.example.com\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/register/advertiser",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "register",
+                    "advertiser"
+                  ]
+                },
+                "description": "Registers a new Advertiser with BCrypt-encoded password and initial status `PENDING`."
+              }
+            },
+            {
+              "name": "POST /api/auth/register/publisher — Register publisher (201)",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('demoPublisherEmail', `pub.${Date.now()}@example.com`);"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201 Created', function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('Response contains RegisterResponse fields', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.all.keys('id', 'email', 'role', 'status', 'createdAt');",
+                      "    pm.expect(json.role).to.eql('PUBLISHER');",
+                      "    pm.expect(json.status).to.eql('PENDING');",
+                      "    pm.collectionVariables.set('publisherId', String(json.id));",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{demoPublisherEmail}}\",\n  \"password\": \"StrongPass123\",\n  \"firstName\": \"Youssef\",\n  \"lastName\": \"Amrani\",\n  \"niche\": \"GAMING\",\n  \"bio\": \"Gaming content creator\",\n  \"country\": \"Morocco\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/register/publisher",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "register",
+                    "publisher"
+                  ]
+                },
+                "description": "Registers a new Publisher with BCrypt-encoded password and initial status `PENDING`."
+              }
+            },
+            {
+              "name": "POST /api/auth/login — Login (200)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response contains accessToken and refreshToken', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.all.keys('accessToken', 'refreshToken', 'tokenType', 'expiresIn');",
+                      "    pm.expect(json.tokenType).to.eql('Bearer');",
+                      "    pm.expect(json.accessToken).to.be.a('string').and.not.empty;",
+                      "    pm.expect(json.refreshToken).to.be.a('string').and.not.empty;",
+                      "    pm.collectionVariables.set('authToken', json.accessToken);",
+                      "    pm.collectionVariables.set('refreshToken', json.refreshToken);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{demoEmail}}\",\n  \"password\": \"StrongPass123\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Authenticates a registered user (run after Register Advertiser) and stores `authToken` and `refreshToken` in collection variables."
+              }
+            },
+            {
+              "name": "POST /api/auth/refresh — Refresh & rotate tokens (200)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Tokens rotated and stored', function () {",
+                      "    const json = pm.response.json();",
+                      "    const oldRefresh = pm.collectionVariables.get('refreshToken');",
+                      "    pm.expect(json).to.have.all.keys('accessToken', 'refreshToken', 'tokenType', 'expiresIn');",
+                      "    pm.expect(json.refreshToken).to.not.eql(oldRefresh);",
+                      "    pm.collectionVariables.set('authToken', json.accessToken);",
+                      "    pm.collectionVariables.set('refreshToken', json.refreshToken);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/refresh",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "refresh"
+                  ]
+                },
+                "description": "Exchanges `{{refreshToken}}` for a new `accessToken` and rotated `refreshToken` (revoking the old one)."
+              }
+            },
+            {
+              "name": "POST /api/auth/logout — Logout & revoke refresh token (204)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 204 No Content', function () {",
+                      "    pm.response.to.have.status(204);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/logout",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "logout"
+                  ]
+                },
+                "description": "Revokes `{{refreshToken}}` in PostgreSQL so it can no longer be used on `/api/auth/refresh`."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Advertisers",
+          "item": [
+            {
+              "name": "POST /api/advertisers — Create advertiser (201)",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('demoEmail', `adv.direct.${Date.now()}@example.com`);"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201 Created', function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('AdvertiserResponse returned and saved', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.all.keys('id', 'email', 'status', 'createdAt', 'companyName', 'sector', 'website');",
+                      "    pm.expect(json.status).to.eql('PENDING');",
+                      "    pm.collectionVariables.set('advertiserId', String(json.id));",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{demoEmail}}\",\n  \"companyName\": \"Maghreb Cloud\",\n  \"sector\": \"Cloud\",\n  \"website\": \"https://maghrebcloud.example.com\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/advertisers",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "advertisers"
+                  ]
+                },
+                "description": "Creates a new advertiser via `AdvertiserController`."
+              }
+            },
+            {
+              "name": "GET /api/advertisers — List all advertisers (200)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response is an array of advertisers', function () {",
+                      "    pm.expect(pm.response.json()).to.be.an('array');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/advertisers",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "advertisers"
+                  ]
+                },
+                "description": "Returns all advertisers."
+              }
+            },
+            {
+              "name": "GET /api/advertisers/{{advertiserId}} — Get advertiser by ID (200)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Advertiser matches requested ID', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(String(json.id)).to.eql(pm.collectionVariables.get('advertiserId'));",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/advertisers/{{advertiserId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "advertisers",
+                    "{{advertiserId}}"
+                  ]
+                },
+                "description": "Fetches a single advertiser by ID."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Publishers",
+          "item": [
+            {
+              "name": "POST /api/publishers — Create publisher (201)",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('demoPublisherEmail', `pub.direct.${Date.now()}@example.com`);"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201 Created', function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});",
+                      "pm.test('PublisherResponse returned and saved', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json).to.have.all.keys('id', 'email', 'status', 'createdAt', 'firstName', 'lastName', 'niche', 'bio', 'country');",
+                      "    pm.expect(json.status).to.eql('PENDING');",
+                      "    pm.collectionVariables.set('publisherId', String(json.id));",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{demoPublisherEmail}}\",\n  \"firstName\": \"Karim\",\n  \"lastName\": \"Idrissi\",\n  \"niche\": \"TECH\",\n  \"bio\": \"Developer blog\",\n  \"country\": \"Morocco\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/publishers",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "publishers"
+                  ]
+                },
+                "description": "Creates a new publisher via `PublisherController`."
+              }
+            },
+            {
+              "name": "GET /api/publishers — List all publishers (200)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response is an array of publishers', function () {",
+                      "    pm.expect(pm.response.json()).to.be.an('array');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/publishers",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "publishers"
+                  ]
+                },
+                "description": "Returns all publishers."
+              }
+            },
+            {
+              "name": "GET /api/publishers/{{publisherId}} — Get publisher by ID (200)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200 OK', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Publisher matches requested ID', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(String(json.id)).to.eql(pm.collectionVariables.get('publisherId'));",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/publishers/{{publisherId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "publishers",
+                    "{{publisherId}}"
+                  ]
+                },
+                "description": "Fetches a single publisher by ID."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin Profiles",
+          "item": [
+            {
+              "name": "PATCH /api/admin/profiles/{{advertiserId}}/status — Activate PENDING profile (204)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 204 No Content', function () {",
+                      "    pm.response.to.have.status(204);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"ACTIVE\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/profiles/{{advertiserId}}/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "profiles",
+                    "{{advertiserId}}",
+                    "status"
+                  ]
+                },
+                "description": "Transitions profile from `PENDING` to `ACTIVE`."
+              }
+            },
+            {
+              "name": "PATCH /api/admin/profiles/{{advertiserId}}/status — Suspend ACTIVE profile (204)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 204 No Content', function () {",
+                      "    pm.response.to.have.status(204);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"SUSPENDED\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/profiles/{{advertiserId}}/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "profiles",
+                    "{{advertiserId}}",
+                    "status"
+                  ]
+                },
+                "description": "Transitions profile from `ACTIVE` to `SUSPENDED` and publishes `AdvertiserSuspended` if profile is an `Advertiser`."
+              }
+            },
+            {
+              "name": "PATCH /api/admin/profiles/{{advertiserId}}/status — Reactivate SUSPENDED profile (204)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 204 No Content', function () {",
+                      "    pm.response.to.have.status(204);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"ACTIVE\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/profiles/{{advertiserId}}/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "profiles",
+                    "{{advertiserId}}",
+                    "status"
+                  ]
+                },
+                "description": "Transitions profile from `SUSPENDED` back to `ACTIVE`."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Edge Cases",
+      "description": "Validation errors, auth/RBAC checks, and business rule rejections.",
+      "item": [
+        {
+          "name": "Auth & Registration",
+          "item": [
+            {
+              "name": "POST /api/auth/register/advertiser — Invalid email & short password (400)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400 Bad Request', function () {",
+                      "    pm.response.to.have.status(400);",
+                      "});",
+                      "pm.test('ProblemDetail includes field validation errors', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json.status).to.eql(400);",
+                      "    pm.expect(json.errors).to.be.an('object');",
+                      "    pm.expect(json.errors).to.have.property('email');",
+                      "    pm.expect(json.errors).to.have.property('password');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"not-an-email\",\n  \"password\": \"123\",\n  \"companyName\": \"\",\n  \"sector\": \"Tech\",\n  \"website\": \"https://example.com\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/register/advertiser",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "register",
+                    "advertiser"
+                  ]
+                },
+                "description": "Triggers Bean Validation (`@Email`, `@Size(min=8)`, `@NotBlank`) returning `400 Bad Request`."
+              }
+            },
+            {
+              "name": "POST /api/auth/register/publisher — Missing required fields (400)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400 Bad Request', function () {",
+                      "    pm.response.to.have.status(400);",
+                      "});",
+                      "pm.test('ProblemDetail lists missing fields', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json.errors).to.have.property('niche');",
+                      "    pm.expect(json.errors).to.have.property('country');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"valid.pub@example.com\",\n  \"password\": \"StrongPass123\",\n  \"firstName\": \"Ali\",\n  \"lastName\": \"Tazi\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/register/publisher",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "register",
+                    "publisher"
+                  ]
+                },
+                "description": "Missing `@NotNull niche` and `@NotBlank country` returns `400 Bad Request`."
+              }
+            },
+            {
+              "name": "POST /api/auth/register/advertiser — Duplicate email conflict (409)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409 Conflict', function () {",
+                      "    pm.response.to.have.status(409);",
+                      "});",
+                      "pm.test('ProblemDetail indicates email already in use', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json.status).to.eql(409);",
+                      "    pm.expect(json.detail).to.include('already in use');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{demoEmail}}\",\n  \"password\": \"StrongPass123\",\n  \"companyName\": \"Duplicate Corp\",\n  \"sector\": \"Retail\",\n  \"website\": \"https://dup.example.com\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/register/advertiser",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "register",
+                    "advertiser"
+                  ]
+                },
+                "description": "Re-using `{{demoEmail}}` violates `ProfileRegistrationApiImpl.ensureEmailAvailable` and returns `409 Conflict`."
+              }
+            },
+            {
+              "name": "POST /api/auth/login — Invalid credentials (401)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 401 Unauthorized', function () {",
+                      "    pm.response.to.have.status(401);",
+                      "});",
+                      "pm.test('Uniform error detail returned without tokens', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json.status).to.eql(401);",
+                      "    pm.expect(json.detail).to.eql('Invalid email or password');",
+                      "    pm.expect(json.accessToken).to.be.undefined;",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{demoEmail}}\",\n  \"password\": \"WrongPassword999\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Verifies wrong credentials (or suspended account) return `401` with the uniform message `Invalid email or password`."
+              }
+            },
+            {
+              "name": "POST /api/auth/login — Invalid payload (400)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400 Bad Request', function () {",
+                      "    pm.response.to.have.status(400);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"not-an-email\",\n  \"password\": \"\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Triggers Bean Validation (`@Email`, `@NotBlank`) on `LoginRequest` and returns `400 Bad Request`."
+              }
+            },
+            {
+              "name": "POST /api/auth/refresh — Revoked or invalid refresh token (401)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 401 Unauthorized', function () {",
+                      "    pm.response.to.have.status(401);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/refresh",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "refresh"
+                  ]
+                },
+                "description": "Run after Logout (or with a rotated/invalid token) to verify `401 Unauthorized`."
+              }
+            },
+            {
+              "name": "POST /api/auth/logout — Idempotent logout on revoked token (204)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 204 No Content (no 500)', function () {",
+                      "    pm.response.to.have.status(204);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/logout",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "logout"
+                  ]
+                },
+                "description": "Verifies calling `/api/auth/logout` twice with the same token succeeds cleanly (`204`, no `500`)."
+              }
+            },
+            {
+              "name": "PATCH /api/admin/profiles/{{advertiserId}}/status — Non-ADMIN forbidden (403)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 403 Forbidden', function () {",
+                      "    pm.response.to.have.status(403);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"SUSPENDED\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/profiles/{{advertiserId}}/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "profiles",
+                    "{{advertiserId}}",
+                    "status"
+                  ]
+                },
+                "description": "Run with an ADVERTISER or PUBLISHER `{{authToken}}` to verify `/api/admin/**` returns `403 Forbidden`."
+              }
+            },
+            {
+              "name": "POST /api/offres — PUBLISHER forbidden (403)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 403 Forbidden', function () {",
+                      "    pm.response.to.have.status(403);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"advertiserId\": {{advertiserId}},\n  \"title\": \"Unauthorized Offer\",\n  \"description\": \"Should be rejected for PUBLISHER\",\n  \"landingUrl\": \"https://example.com/offer\",\n  \"niche\": \"TECH\",\n  \"tags\": [\"tech\"]\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/offres",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "offres"
+                  ]
+                },
+                "description": "Run with a PUBLISHER `{{authToken}}` to verify `POST /api/offres` returns `403 Forbidden`."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Advertisers",
+          "item": [
+            {
+              "name": "GET /api/advertisers — Unauthenticated request rejected (401)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 401 Unauthorized', function () {",
+                      "    pm.response.to.have.status(401);",
+                      "});",
+                      "pm.test('RFC 7807 ProblemDetail returned by SecurityConfig', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json.status).to.eql(401);",
+                      "    pm.expect(json.detail).to.include('Authentication is required');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/advertisers",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "advertisers"
+                  ]
+                },
+                "description": "Verifies `SecurityConfig` rejects unauthenticated requests with `401 Unauthorized`."
+              }
+            },
+            {
+              "name": "POST /api/advertisers — Validation error (400)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400 Bad Request', function () {",
+                      "    pm.response.to.have.status(400);",
+                      "});",
+                      "pm.test('Errors map contains invalid fields', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json.errors).to.have.property('email');",
+                      "    pm.expect(json.errors).to.have.property('companyName');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"invalid\",\n  \"companyName\": \"\",\n  \"sector\": \"Tech\",\n  \"website\": \"https://example.com\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/advertisers",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "advertisers"
+                  ]
+                },
+                "description": "Triggers `MethodArgumentNotValidException` for invalid email and blank companyName."
+              }
+            },
+            {
+              "name": "POST /api/advertisers — Duplicate email conflict (409)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409 Conflict', function () {",
+                      "    pm.response.to.have.status(409);",
+                      "});",
+                      "pm.test('Detail mentions email already in use', function () {",
+                      "    pm.expect(pm.response.json().detail).to.include('already in use');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{demoEmail}}\",\n  \"companyName\": \"Another Co\",\n  \"sector\": \"Tech\",\n  \"website\": \"https://another.example.com\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/advertisers",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "advertisers"
+                  ]
+                },
+                "description": "Duplicate email violates uniqueness rule in `AdvertiserService` (`409 Conflict`)."
+              }
+            },
+            {
+              "name": "GET /api/advertisers/999999 — Advertiser not found (404)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 404 Not Found', function () {",
+                      "    pm.response.to.have.status(404);",
+                      "});",
+                      "pm.test('ProblemDetail indicates missing advertiser', function () {",
+                      "    pm.expect(pm.response.json().detail).to.include('Advertiser not found');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/advertisers/999999",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "advertisers",
+                    "999999"
+                  ]
+                },
+                "description": "Non-existent advertiser ID throws `ResourceNotFoundException` (`404 Not Found`)."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Publishers",
+          "item": [
+            {
+              "name": "GET /api/publishers — Unauthenticated request rejected (401)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 401 Unauthorized', function () {",
+                      "    pm.response.to.have.status(401);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/publishers",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "publishers"
+                  ]
+                },
+                "description": "Verifies unauthenticated access is rejected with `401 Unauthorized`."
+              }
+            },
+            {
+              "name": "POST /api/publishers — Validation error: missing niche & country (400)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400 Bad Request', function () {",
+                      "    pm.response.to.have.status(400);",
+                      "});",
+                      "pm.test('Errors map includes niche and country', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json.errors).to.have.property('niche');",
+                      "    pm.expect(json.errors).to.have.property('country');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"bad.pub@example.com\",\n  \"firstName\": \"Ali\",\n  \"lastName\": \"Tazi\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/publishers",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "publishers"
+                  ]
+                },
+                "description": "Missing `@NotNull niche` and `@NotBlank country` returns `400 Bad Request`."
+              }
+            },
+            {
+              "name": "POST /api/publishers — Duplicate email conflict (409)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409 Conflict', function () {",
+                      "    pm.response.to.have.status(409);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{demoPublisherEmail}}\",\n  \"firstName\": \"Dup\",\n  \"lastName\": \"User\",\n  \"niche\": \"TECH\",\n  \"country\": \"Morocco\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/publishers",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "publishers"
+                  ]
+                },
+                "description": "Duplicate email violates uniqueness rule in `PublisherService` (`409 Conflict`)."
+              }
+            },
+            {
+              "name": "GET /api/publishers/999999 — Publisher not found (404)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 404 Not Found', function () {",
+                      "    pm.response.to.have.status(404);",
+                      "});",
+                      "pm.test('Detail indicates missing publisher', function () {",
+                      "    pm.expect(pm.response.json().detail).to.include('Publisher not found');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/publishers/999999",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "publishers",
+                    "999999"
+                  ]
+                },
+                "description": "Non-existent publisher ID returns `404 Not Found`."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin Profiles",
+          "item": [
+            {
+              "name": "PATCH /api/admin/profiles/{{advertiserId}}/status — Unauthenticated (401)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 401 Unauthorized', function () {",
+                      "    pm.response.to.have.status(401);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"ACTIVE\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/profiles/{{advertiserId}}/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "profiles",
+                    "{{advertiserId}}",
+                    "status"
+                  ]
+                },
+                "description": "Unauthenticated request returns `401 Unauthorized`."
+              }
+            },
+            {
+              "name": "PATCH /api/admin/profiles/{{advertiserId}}/status — Validation error: null status (400)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400 Bad Request', function () {",
+                      "    pm.response.to.have.status(400);",
+                      "});",
+                      "pm.test('Errors map includes status', function () {",
+                      "    pm.expect(pm.response.json().errors).to.have.property('status');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/profiles/{{advertiserId}}/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "profiles",
+                    "{{advertiserId}}",
+                    "status"
+                  ]
+                },
+                "description": "`@NotNull status` violation returns `400 Bad Request`."
+              }
+            },
+            {
+              "name": "PATCH /api/admin/profiles/999999/status — Profile not found (404)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 404 Not Found', function () {",
+                      "    pm.response.to.have.status(404);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"ACTIVE\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/profiles/999999/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "profiles",
+                    "999999",
+                    "status"
+                  ]
+                },
+                "description": "Missing profile returns `404 Not Found`."
+              }
+            },
+            {
+              "name": "PATCH /api/admin/profiles/{{publisherId}}/status — Invalid transition PENDING -> SUSPENDED (409)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409 Conflict', function () {",
+                      "    pm.response.to.have.status(409);",
+                      "});",
+                      "pm.test('Detail explains disallowed transition', function () {",
+                      "    pm.expect(pm.response.json().detail).to.include('not allowed');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"SUSPENDED\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/profiles/{{publisherId}}/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "profiles",
+                    "{{publisherId}}",
+                    "status"
+                  ]
+                },
+                "description": "Assumes `{{publisherId}}` is `PENDING`; `PENDING -> SUSPENDED` is disallowed by `ProfileStatus.canTransitionTo` (`409 Conflict`)."
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

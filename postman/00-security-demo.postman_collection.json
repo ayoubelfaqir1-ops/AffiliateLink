@@ -1,0 +1,921 @@
+{
+  "info": {
+    "_postman_id": "c0000000-0000-4000-8000-000000000000",
+    "name": "00 · AffiliateLink Security Demo",
+    "description": "Security demo focused on auth routes, authentication guards (401), RBAC across ADMIN/ADVERTISER/PUBLISHER (403 vs 200/204), and refresh token rotation/revocation.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{authToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8081",
+      "type": "string"
+    },
+    {
+      "key": "authToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "refreshToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "demoEmail",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "demoPublisherEmail",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "demoAdvertiserId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "demoPublisherId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "demoOffreId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "demoCampaignId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "demoStartDate",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "demoEndDate",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "demoPastDate",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "0. SECURITY DEMO (Auth, Authentication & Role Access)",
+      "description": "End-to-end security demo focused on auth routes, authentication guards, and role-based access control (RBAC):\n1. Public `/api/auth/register/*` (`201`) + duplicate email (`409`)\n2. Authentication failures: wrong password (`401`), missing JWT (`401`), malformed JWT (`401`)\n3. Advertiser login (`200`) -> blocked from `ADMIN` (`403`) and `PUBLISHER` (`403`) routes\n4. Publisher login (`200`) -> blocked from `ADVERTISER` (`403`) route\n5. Admin login (`200`) -> allowed on `ADMIN` (`200`) route\n6. Refresh token rotation (`200`), logout revocation (`204`), and revoked token rejection (`401`).",
+      "item": [
+        {
+          "name": "1. POST /api/auth/register/advertiser — Register Advertiser (201)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ts = Date.now();",
+                  "pm.collectionVariables.set('demoEmail', `sec.adv.${ts}@example.com`);",
+                  "pm.collectionVariables.set('demoPublisherEmail', `sec.pub.${ts}@example.com`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test('Advertiser registered in PENDING status', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.have.all.keys('id', 'email', 'role', 'status', 'createdAt');",
+                  "    pm.expect(json.role).to.eql('ADVERTISER');",
+                  "    pm.expect(json.status).to.eql('PENDING');",
+                  "    pm.collectionVariables.set('demoAdvertiserId', String(json.id));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{demoEmail}}\",\n  \"password\": \"SecurePass123!\",\n  \"companyName\": \"Demo Tech Corp\",\n  \"sector\": \"SaaS\",\n  \"website\": \"https://demotech.example.com\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register/advertiser",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register",
+                "advertiser"
+              ]
+            },
+            "description": "Public registration endpoint (`permitAll()`): registers an Advertiser with a BCrypt-hashed password."
+          }
+        },
+        {
+          "name": "2. POST /api/auth/register/publisher — Register Publisher (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test('Publisher registered in PENDING status', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.have.all.keys('id', 'email', 'role', 'status', 'createdAt');",
+                  "    pm.expect(json.role).to.eql('PUBLISHER');",
+                  "    pm.expect(json.status).to.eql('PENDING');",
+                  "    pm.collectionVariables.set('demoPublisherId', String(json.id));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{demoPublisherEmail}}\",\n  \"password\": \"SecurePass123!\",\n  \"firstName\": \"Salma\",\n  \"lastName\": \"Bennani\",\n  \"niche\": \"TECH\",\n  \"bio\": \"Tech reviewer and affiliate creator\",\n  \"country\": \"Morocco\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register/publisher",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register",
+                "publisher"
+              ]
+            },
+            "description": "Public registration endpoint (`permitAll()`): registers a Publisher with a BCrypt-hashed password."
+          }
+        },
+        {
+          "name": "3. POST /api/auth/register/advertiser — Duplicate Email Rejected (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 409 Conflict', function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});",
+                  "pm.test('Returns RFC ProblemDetail JSON', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.status).to.eql(409);",
+                  "    pm.expect(json.detail).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{demoEmail}}\",\n  \"password\": \"SecurePass123!\",\n  \"companyName\": \"Duplicate Corp\",\n  \"sector\": \"SaaS\",\n  \"website\": \"https://dup.example.com\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register/advertiser",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register",
+                "advertiser"
+              ]
+            },
+            "description": "Verifies duplicate email rejection on registration (`409 Conflict`)."
+          }
+        },
+        {
+          "name": "4. POST /api/auth/login — Wrong Password Rejected (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401 Unauthorized', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{demoEmail}}\",\n  \"password\": \"WrongPassword999!\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Verifies `DaoAuthenticationProvider` rejects invalid credentials with `401 Unauthorized`."
+          }
+        },
+        {
+          "name": "5. GET /api/offres — Missing JWT Blocked (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401 Unauthorized', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test('Returns RFC ProblemDetail JSON', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.status).to.eql(401);",
+                  "    pm.expect(json.detail).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/offres",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "offres"
+              ]
+            },
+            "description": "Verifies `AuthenticationEntryPoint`: calling a protected endpoint without a JWT returns `401 Unauthorized`."
+          }
+        },
+        {
+          "name": "6. GET /api/offres — Invalid/Malformed JWT Blocked (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401 Unauthorized', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test('Returns RFC ProblemDetail JSON', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.status).to.eql(401);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer invalid.jwt.token"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/offres",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "offres"
+              ]
+            },
+            "description": "Verifies `JwtAuthenticationFilter` catches `JwtException`, clears `SecurityContextHolder`, and triggers `401`."
+          }
+        },
+        {
+          "name": "7. POST /api/auth/login — Login as Advertiser (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Returns Bearer accessToken and refreshToken', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.have.all.keys('accessToken', 'refreshToken', 'tokenType', 'expiresIn');",
+                  "    pm.expect(json.tokenType).to.eql('Bearer');",
+                  "    pm.collectionVariables.set('authToken', json.accessToken);",
+                  "    pm.collectionVariables.set('refreshToken', json.refreshToken);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{demoEmail}}\",\n  \"password\": \"SecurePass123!\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Logs in as `ADVERTISER` and stores `authToken` and `refreshToken`."
+          }
+        },
+        {
+          "name": "8. PATCH /api/admin/profiles/{{demoAdvertiserId}}/status — Advertiser Blocked on ADMIN Route (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 403 Forbidden', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test('Returns RFC ProblemDetail JSON', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.status).to.eql(403);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"ACTIVE\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/profiles/{{demoAdvertiserId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "profiles",
+                "{{demoAdvertiserId}}",
+                "status"
+              ]
+            },
+            "description": "Verifies URL-level RBAC: `ADVERTISER` cannot call `ADMIN` endpoint `PATCH /api/admin/profiles/{id}/status` (`403 Forbidden`)."
+          }
+        },
+        {
+          "name": "9. POST /api/v1/campaigns/1/participations — Advertiser Blocked from PUBLISHER Route (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 403 Forbidden', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test('Returns RFC ProblemDetail JSON', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.status).to.eql(403);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/campaigns/1/participations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "campaigns",
+                "1",
+                "participations"
+              ]
+            },
+            "description": "Verifies URL-level RBAC: `ADVERTISER` cannot access `PUBLISHER`-only `/api/v1/campaigns/*/participations` (`403`)."
+          }
+        },
+        {
+          "name": "10. POST /api/auth/login — Login as Publisher (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Stores Publisher authToken', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.collectionVariables.set('authToken', json.accessToken);",
+                  "    pm.collectionVariables.set('refreshToken', json.refreshToken);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{demoPublisherEmail}}\",\n  \"password\": \"SecurePass123!\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Logs in as `PUBLISHER` and updates `authToken`."
+          }
+        },
+        {
+          "name": "11. PATCH /api/admin/profiles/{{demoAdvertiserId}}/status — Publisher Blocked on ADMIN Route (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 403 Forbidden', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test('Returns RFC ProblemDetail JSON', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.status).to.eql(403);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"ACTIVE\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/profiles/{{demoAdvertiserId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "profiles",
+                "{{demoAdvertiserId}}",
+                "status"
+              ]
+            },
+            "description": "Verifies URL-level RBAC: `PUBLISHER` cannot call the same `ADMIN` endpoint `PATCH /api/admin/profiles/{id}/status` (`403 Forbidden`)."
+          }
+        },
+        {
+          "name": "12. POST /api/offres — Publisher Blocked from ADVERTISER Route (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 403 Forbidden', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test('Returns RFC ProblemDetail JSON', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.status).to.eql(403);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Blocked Offer\",\n  \"description\": \"Should be rejected\",\n  \"landingUrl\": \"https://example.com\",\n  \"niche\": \"TECH\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/offres",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "offres"
+              ]
+            },
+            "description": "Verifies URL-level RBAC: `PUBLISHER` cannot access `ADVERTISER`-only `POST /api/offres` (`403`)."
+          }
+        },
+        {
+          "name": "13. POST /api/auth/login — Login as Seeded Admin (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Stores Admin authToken and refreshToken', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.tokenType).to.eql('Bearer');",
+                  "    pm.collectionVariables.set('authToken', json.accessToken);",
+                  "    pm.collectionVariables.set('refreshToken', json.refreshToken);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@affiliatelink.local\",\n  \"password\": \"Admin123!\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Logs in using the Flyway-seeded `ADMIN` account (`V6__create_admins_table.sql`)."
+          }
+        },
+        {
+          "name": "14. PATCH /api/admin/profiles/{{demoAdvertiserId}}/status — Admin Allowed on Same ADMIN Route (204)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 204 No Content', function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"ACTIVE\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/profiles/{{demoAdvertiserId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "profiles",
+                "{{demoAdvertiserId}}",
+                "status"
+              ]
+            },
+            "description": "Verifies `ROLE_ADMIN` succeeds (`204 No Content`) on the exact same `/api/admin/profiles/{id}/status` endpoint that returned `403` for Advertiser and Publisher."
+          }
+        },
+        {
+          "name": "15. GET /api/publishers — Admin Allowed on ADMIN Route (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Response is an array of publishers', function () {",
+                  "    pm.expect(pm.response.json()).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/publishers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "publishers"
+              ]
+            },
+            "description": "Verifies `ROLE_ADMIN` passes URL-level RBAC on `/api/publishers` (`200 OK`)."
+          }
+        },
+        {
+          "name": "16. POST /api/auth/refresh — Refresh & Rotate Tokens (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Returns rotated accessToken and refreshToken', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.have.all.keys('accessToken', 'refreshToken', 'tokenType', 'expiresIn');",
+                  "    pm.expect(json.refreshToken).to.not.eql(pm.collectionVariables.get('refreshToken'));",
+                  "    pm.collectionVariables.set('authToken', json.accessToken);",
+                  "    pm.collectionVariables.set('refreshToken', json.refreshToken);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "refresh"
+              ]
+            },
+            "description": "Exchanges the current refresh token for a rotated pair and revokes the previous token."
+          }
+        },
+        {
+          "name": "17. POST /api/auth/logout — Logout & Revoke Refresh Token (204)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 204 No Content', function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "logout"
+              ]
+            },
+            "description": "Revokes the active refresh token in `security_refresh_tokens`."
+          }
+        },
+        {
+          "name": "18. POST /api/auth/refresh — Revoked Refresh Token Rejected (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401 Unauthorized', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "refresh"
+              ]
+            },
+            "description": "Verifies that the refresh token revoked by step 15 is rejected (`401 Unauthorized`)."
+          }
+        }
+      ]
+    }
+  ]
+}
