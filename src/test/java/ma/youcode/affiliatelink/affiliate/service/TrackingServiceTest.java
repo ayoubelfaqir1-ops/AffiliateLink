@@ -1,8 +1,11 @@
 package ma.youcode.affiliatelink.affiliate.service;
 
 import ma.youcode.affiliatelink.affiliate.entity.Click;
+import ma.youcode.affiliatelink.affiliate.entity.Commission;
+import ma.youcode.affiliatelink.affiliate.entity.CommissionStatus;
 import ma.youcode.affiliatelink.affiliate.entity.Participation;
 import ma.youcode.affiliatelink.affiliate.repository.ClickRepository;
+import ma.youcode.affiliatelink.affiliate.repository.CommissionRepository;
 import ma.youcode.affiliatelink.affiliate.repository.ParticipationRepository;
 import ma.youcode.affiliatelink.common.exception.ResourceNotFoundException;
 import ma.youcode.affiliatelink.offer.api.CampaignDto;
@@ -56,13 +59,20 @@ class TrackingServiceTest {
     @Mock
     private IpHashService ipHashService;
 
+    @Mock
+    private CommissionRepository commissionRepository;
+
+    @Mock
+    private BudgetService budgetService;
+
     private TrackingService trackingService;
 
     @BeforeEach
     void setUp() {
         Clock fixedClock = Clock.fixed(NOW, ZoneOffset.UTC);
         trackingService = new TrackingService(
-                participationRepository, clickRepository, offerApi, ipHashService, fixedClock
+                participationRepository, clickRepository, commissionRepository, budgetService,
+                offerApi, ipHashService, fixedClock
         );
     }
 
@@ -286,5 +296,78 @@ class TrackingServiceTest {
         trackingService.trackAndResolveRedirect("abc1234567", "1.2.3.4");
 
         verify(clickRepository).save(any(Click.class));
+    }
+
+    @Test
+    @DisplayName("R-19: CPC billable click reserves budget and creates an EN_ATTENTE commission")
+    void cpcBillableClickCreatesCommission() {
+        Participation participation = activeParticipation();
+        CampaignDto cpcCampaign = new CampaignDto(
+                20L, 5L, 30L, "https://brand.example.com/product",
+                "Serum", TODAY.minusDays(1), TODAY.plusDays(30),
+                new BigDecimal("1000.00"), PayoutModel.CPC, new BigDecimal("400.00"), CampaignStatus.ACTIVE
+        );
+        when(participationRepository.findByCode("abc1234567")).thenReturn(Optional.of(participation));
+        when(offerApi.getCampaignById(20L)).thenReturn(cpcCampaign);
+        when(ipHashService.hash("1.2.3.4")).thenReturn("a".repeat(64));
+        when(clickRepository.save(any(Click.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(budgetService.calculateCommissionAmount(cpcCampaign, null)).thenReturn(new BigDecimal("400.00"));
+        when(budgetService.tryReserve(cpcCampaign, new BigDecimal("400.00"))).thenReturn(true);
+
+        URI redirect = trackingService.trackAndResolveRedirect("abc1234567", "1.2.3.4");
+
+        assertThat(redirect.toString()).contains("aff_click_id=");
+        ArgumentCaptor<Commission> captor = ArgumentCaptor.forClass(Commission.class);
+        verify(commissionRepository).save(captor.capture());
+        Commission saved = captor.getValue();
+        assertThat(saved.getStatus()).isEqualTo(CommissionStatus.EN_ATTENTE);
+        assertThat(saved.getAmount()).isEqualByComparingTo("400.00");
+        assertThat(saved.getCampaignId()).isEqualTo(20L);
+        assertThat(saved.getPublisherId()).isEqualTo(10L);
+    }
+
+    @Test
+    @DisplayName("R-19: CPC non-billable click redirects without reserving budget or creating a commission")
+    void cpcNonBillableClickCreatesNoCommission() {
+        Participation participation = activeParticipation();
+        CampaignDto cpcCampaign = new CampaignDto(
+                20L, 5L, 30L, "https://brand.example.com/product",
+                "Serum", TODAY.minusDays(1), TODAY.plusDays(30),
+                new BigDecimal("1000.00"), PayoutModel.CPC, new BigDecimal("400.00"), CampaignStatus.ACTIVE
+        );
+        when(participationRepository.findByCode("abc1234567")).thenReturn(Optional.of(participation));
+        when(offerApi.getCampaignById(20L)).thenReturn(cpcCampaign);
+        when(ipHashService.hash("1.2.3.4")).thenReturn("a".repeat(64));
+        when(clickRepository.existsByParticipationIdAndIpHashAndBillableTrueAndCreatedAtAfter(
+                participation.getId(), "a".repeat(64), NOW.minus(Duration.ofMinutes(10))
+        )).thenReturn(true);
+
+        URI redirect = trackingService.trackAndResolveRedirect("abc1234567", "1.2.3.4");
+
+        assertThat(redirect.toString()).contains("aff_click_id=");
+        verifyNoInteractions(budgetService, commissionRepository);
+    }
+
+    @Test
+    @DisplayName("R-24: CPC billable click with insufficient budget still redirects 302 and stores click without commission")
+    void cpcInsufficientBudgetRedirectsWithoutCommission() {
+        Participation participation = activeParticipation();
+        CampaignDto cpcCampaign = new CampaignDto(
+                20L, 5L, 30L, "https://brand.example.com/product",
+                "Serum", TODAY.minusDays(1), TODAY.plusDays(30),
+                new BigDecimal("1000.00"), PayoutModel.CPC, new BigDecimal("400.00"), CampaignStatus.ACTIVE
+        );
+        when(participationRepository.findByCode("abc1234567")).thenReturn(Optional.of(participation));
+        when(offerApi.getCampaignById(20L)).thenReturn(cpcCampaign);
+        when(ipHashService.hash("1.2.3.4")).thenReturn("a".repeat(64));
+        when(clickRepository.save(any(Click.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(budgetService.calculateCommissionAmount(cpcCampaign, null)).thenReturn(new BigDecimal("400.00"));
+        when(budgetService.tryReserve(cpcCampaign, new BigDecimal("400.00"))).thenReturn(false);
+
+        URI redirect = trackingService.trackAndResolveRedirect("abc1234567", "1.2.3.4");
+
+        assertThat(redirect.toString()).contains("aff_click_id=");
+        verify(clickRepository).save(any(Click.class));
+        verify(commissionRepository, never()).save(any());
     }
 }

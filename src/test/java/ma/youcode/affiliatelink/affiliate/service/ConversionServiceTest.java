@@ -2,10 +2,15 @@ package ma.youcode.affiliatelink.affiliate.service;
 
 import ma.youcode.affiliatelink.affiliate.dto.PostbackRequest;
 import ma.youcode.affiliatelink.affiliate.entity.Click;
+import ma.youcode.affiliatelink.affiliate.entity.Commission;
+import ma.youcode.affiliatelink.affiliate.entity.CommissionStatus;
 import ma.youcode.affiliatelink.affiliate.entity.Conversion;
 import ma.youcode.affiliatelink.affiliate.entity.ConversionType;
+import ma.youcode.affiliatelink.affiliate.entity.Participation;
 import ma.youcode.affiliatelink.affiliate.repository.ClickRepository;
+import ma.youcode.affiliatelink.affiliate.repository.CommissionRepository;
 import ma.youcode.affiliatelink.affiliate.repository.ConversionRepository;
+import ma.youcode.affiliatelink.affiliate.repository.ParticipationRepository;
 import ma.youcode.affiliatelink.common.exception.BusinessRuleException;
 import ma.youcode.affiliatelink.common.exception.InvalidRequestException;
 import ma.youcode.affiliatelink.common.exception.ResourceNotFoundException;
@@ -17,6 +22,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
@@ -50,13 +56,18 @@ class ConversionServiceTest {
 
     @Mock private ConversionRepository conversionRepository;
     @Mock private ClickRepository clickRepository;
+    @Mock private ParticipationRepository participationRepository;
+    @Mock private CommissionRepository commissionRepository;
+    @Mock private BudgetService budgetService;
     @Mock private OfferApi offerApi;
 
     private ConversionService service;
 
     @BeforeEach
     void setUp() {
-        service = new ConversionService(conversionRepository, clickRepository, offerApi, Clock.fixed(NOW, ZoneOffset.UTC));
+        service = new ConversionService(
+                conversionRepository, clickRepository, participationRepository,
+                commissionRepository, budgetService, offerApi, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     // ---------- fixtures ----------
@@ -97,6 +108,13 @@ class ConversionServiceTest {
         when(conversionRepository.findByAdvertiserIdAndOrderId(ADVERTISER_ID, ORDER_ID))
                 .thenReturn(Optional.empty(), Optional.of(saved));
         when(clickRepository.findById(CLICK_DB_ID)).thenReturn(Optional.of(click(NOW.minus(Duration.ofHours(1)))));
+        if (inserted == 1) {
+            when(budgetService.calculateCommissionAmount(any(), any())).thenReturn(new BigDecimal("50.00"));
+            when(budgetService.tryReserve(any(), any())).thenReturn(true);
+            Participation participation = new Participation(10L, CAMPAIGN_ID, ADVERTISER_ID, "code123456", NOW.minusSeconds(7200));
+            ReflectionTestUtils.setField(participation, "id", 100L);
+            when(participationRepository.findById(100L)).thenReturn(Optional.of(participation));
+        }
     }
 
     private void assertNothingInserted() {
@@ -239,7 +257,7 @@ class ConversionServiceTest {
                 .thenReturn(Optional.empty(), Optional.of(conversion(ConversionType.SALE, null)));
         when(clickRepository.findByClickId(CLICK_UUID)).thenReturn(Optional.of(click(NOW.minus(Duration.ofDays(30)))));
         when(offerApi.getCampaignById(CAMPAIGN_ID)).thenReturn(campaign(PayoutModel.CPA_FIXED, CampaignStatus.ACTIVE, ADVERTISER_ID));
-        when(conversionRepository.insertIfAbsent(anyLong(), anyLong(), anyString(), anyString(), any(), any())).thenReturn(1);
+        insertReturns(1, conversion(ConversionType.SALE, null));
         when(clickRepository.findById(CLICK_DB_ID)).thenReturn(Optional.of(click(NOW.minus(Duration.ofDays(30)))));
 
         assertThat(service.declare(ADVERTISER_ID, request(ConversionType.SALE, null)).created()).isTrue();
@@ -295,5 +313,41 @@ class ConversionServiceTest {
         assertThatThrownBy(() -> service.declare(ADVERTISER_ID, request(ConversionType.SALE, null)))
                 .isInstanceOf(InvalidRequestException.class);
         assertNothingInserted();
+    }
+
+    @Test
+    @DisplayName("R-20: new conversion reserves budget and creates one EN_ATTENTE commission")
+    void newConversionCreatesEnAttenteCommission() {
+        CampaignDto dto = campaign(PayoutModel.CPA_FIXED, CampaignStatus.ACTIVE, ADVERTISER_ID);
+        validClickOn(dto);
+        insertReturns(1, conversion(ConversionType.SALE, null));
+
+        service.declare(ADVERTISER_ID, request(ConversionType.SALE, null));
+
+        ArgumentCaptor<Commission> captor = ArgumentCaptor.forClass(Commission.class);
+        verify(commissionRepository).save(captor.capture());
+        Commission saved = captor.getValue();
+        assertThat(saved.getStatus()).isEqualTo(CommissionStatus.EN_ATTENTE);
+        assertThat(saved.getAmount()).isEqualByComparingTo("50.00");
+        assertThat(saved.getConversionId()).isEqualTo(500L);
+        assertThat(saved.getPublisherId()).isEqualTo(10L);
+    }
+
+    @Test
+    @DisplayName("R-24: insufficient budget on postback throws 409 BusinessRuleException and saves no commission")
+    void insufficientBudgetThrows409() {
+        CampaignDto dto = campaign(PayoutModel.CPA_FIXED, CampaignStatus.ACTIVE, ADVERTISER_ID);
+        validClickOn(dto);
+        when(conversionRepository.insertIfAbsent(anyLong(), anyLong(), anyString(), anyString(), any(), any()))
+                .thenReturn(1);
+        when(conversionRepository.findByAdvertiserIdAndOrderId(ADVERTISER_ID, ORDER_ID))
+                .thenReturn(Optional.empty(), Optional.of(conversion(ConversionType.SALE, null)));
+        when(budgetService.calculateCommissionAmount(dto, null)).thenReturn(new BigDecimal("50.00"));
+        when(budgetService.tryReserve(dto, new BigDecimal("50.00"))).thenReturn(false);
+
+        assertThatThrownBy(() -> service.declare(ADVERTISER_ID, request(ConversionType.SALE, null)))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("budget");
+        verify(commissionRepository, never()).save(any());
     }
 }
