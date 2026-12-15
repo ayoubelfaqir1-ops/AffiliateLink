@@ -81,4 +81,17 @@ public class Commission {
         return new Commission(participationId, publisherId, campaignId, advertiserId,
                 null, conversionId, amount, createdAt);
     }
+
+    public boolean isPending() {
+        return this.status == CommissionStatus.EN_ATTENTE;
+    }
+
+    public void validate() {
+        this.status = CommissionStatus.VALIDEE;
+    }
+
+    public void refuse(String motif) {
+        this.status = CommissionStatus.REFUSEE;
+        this.motif = motif;
+    }
 }

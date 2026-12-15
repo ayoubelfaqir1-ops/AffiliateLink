@@ -101,6 +101,42 @@
     {
       "key": "us3ConversionId",
       "value": ""
+    },
+    {
+      "key": "us4CpcOffreId",
+      "value": ""
+    },
+    {
+      "key": "us4CpcCampaignId",
+      "value": ""
+    },
+    {
+      "key": "us4CpcCode",
+      "value": ""
+    },
+    {
+      "key": "us4SmallOffreId",
+      "value": ""
+    },
+    {
+      "key": "us4SmallCampaignId",
+      "value": ""
+    },
+    {
+      "key": "us4SmallCode",
+      "value": ""
+    },
+    {
+      "key": "us4SmallClickId",
+      "value": ""
+    },
+    {
+      "key": "us5CommissionId",
+      "value": "1"
+    },
+    {
+      "key": "us5RefuseCommissionId",
+      "value": "4"
     }
   ],
   "item": [
@@ -746,6 +782,300 @@
             },
             "description": "Kept in DRAFT on purpose: used to test 'campaign not ACTIVE'. (Activating it would auto-pause Creme solaire: one ACTIVE campaign per offer.)"
           }
+        },
+        {
+          "name": "POST /api/offres — 14. Offer for Serum eclat CPC (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 Created', function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set('us4CpcOffreId', String(pm.response.json().id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{us1AdvToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Serum eclat US4\",\n  \"description\": \"Offre dediee au scenario CPC S-22..S-24\",\n  \"landingUrl\": \"https://brand.example.com/serum-eclat\",\n  \"niche\": \"BEAUTY\",\n  \"tags\": [\n    \"beaute\",\n    \"serum\"\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/offres",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "offres"
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST /api/offres/{{us4CpcOffreId}}/campaigns — 15. Campaign Serum eclat, CPC 400 MAD, budget 1000 (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 Created', function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set('us4CpcCampaignId', String(pm.response.json().id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{us1AdvToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Serum eclat\",\n  \"startDate\": \"{{us1StartDate}}\",\n  \"endDate\": \"{{us1EndDate}}\",\n  \"budget\": 1000.0,\n  \"payoutModel\": \"CPC\",\n  \"payoutValue\": 400.0\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/offres/{{us4CpcOffreId}}/campaigns",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "offres",
+                "{{us4CpcOffreId}}",
+                "campaigns"
+              ]
+            }
+          }
+        },
+        {
+          "name": "PATCH /api/campaigns/{{us4CpcCampaignId}}/status — 16. Activate Serum eclat (204)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 204 No Content', function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{us1AdvToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"ACTIVE\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/campaigns/{{us4CpcCampaignId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "campaigns",
+                "{{us4CpcCampaignId}}",
+                "status"
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST /api/offres — 17. Offer for Coffret 50 MAD budget limit (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 Created', function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set('us4SmallOffreId', String(pm.response.json().id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{us1AdvToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Coffret limite US4\",\n  \"description\": \"Offre pour tester le depassement de budget au postback\",\n  \"landingUrl\": \"https://brand.example.com/coffret\",\n  \"niche\": \"BEAUTY\",\n  \"tags\": [\n    \"beaute\",\n    \"coffret\"\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/offres",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "offres"
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST /api/offres/{{us4SmallOffreId}}/campaigns — 18. Campaign Coffret 50 MAD, CPA_FIXED 50, budget 50 (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 Created', function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set('us4SmallCampaignId', String(pm.response.json().id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{us1AdvToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Coffret 50 MAD\",\n  \"startDate\": \"{{us1StartDate}}\",\n  \"endDate\": \"{{us1EndDate}}\",\n  \"budget\": 50.0,\n  \"payoutModel\": \"CPA_FIXED\",\n  \"payoutValue\": 50.0\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/offres/{{us4SmallOffreId}}/campaigns",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "offres",
+                "{{us4SmallOffreId}}",
+                "campaigns"
+              ]
+            }
+          }
+        },
+        {
+          "name": "PATCH /api/campaigns/{{us4SmallCampaignId}}/status — 19. Activate Coffret 50 MAD (204)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 204 No Content', function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{us1AdvToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"ACTIVE\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/campaigns/{{us4SmallCampaignId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "campaigns",
+                "{{us4SmallCampaignId}}",
+                "status"
+              ]
+            }
+          }
         }
       ]
     },
@@ -1018,154 +1348,7 @@
           "name": "US4 · Commissions & Budget (CPC)",
           "item": [
             {
-              "name": "1. POST /api/offres — Create Offer for Serum eclat (201)",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('Status is 201 Created', function () { pm.response.to.have.status(201); });",
-                      "pm.collectionVariables.set('us4CpcOffreId', String(pm.response.json().id));"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "auth": {
-                  "type": "bearer",
-                  "bearer": [
-                    {
-                      "key": "token",
-                      "value": "{{us1AdvToken}}",
-                      "type": "string"
-                    }
-                  ]
-                },
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"title\": \"Serum eclat US4\",\n  \"description\": \"Offre dediee au scenario CPC S-22..S-24\",\n  \"landingUrl\": \"https://brand.example.com/serum-eclat\",\n  \"category\": \"COSMETICS\"\n}"
-                },
-                "url": {
-                  "raw": "{{baseUrl}}/api/offres",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "api",
-                    "offres"
-                  ]
-                }
-              }
-            },
-            {
-              "name": "2. POST /api/offres/{{us4CpcOffreId}}/campaigns — Create Serum eclat CPC 400 MAD, budget 1000 (201)",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('Status is 201 Created', function () { pm.response.to.have.status(201); });",
-                      "pm.collectionVariables.set('us4CpcCampaignId', String(pm.response.json().id));"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "auth": {
-                  "type": "bearer",
-                  "bearer": [
-                    {
-                      "key": "token",
-                      "value": "{{us1AdvToken}}",
-                      "type": "string"
-                    }
-                  ]
-                },
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"name\": \"Serum eclat\",\n  \"startDate\": \"{{us1StartDate}}\",\n  \"endDate\": \"{{us1EndDate}}\",\n  \"budget\": 1000.0,\n  \"payoutModel\": \"CPC\",\n  \"payoutValue\": 400.0\n}"
-                },
-                "url": {
-                  "raw": "{{baseUrl}}/api/offres/{{us4CpcOffreId}}/campaigns",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "api",
-                    "offres",
-                    "{{us4CpcOffreId}}",
-                    "campaigns"
-                  ]
-                }
-              }
-            },
-            {
-              "name": "3. PATCH /api/campaigns/{{us4CpcCampaignId}}/status — Activate Serum eclat (204)",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('Status is 204 No Content', function () { pm.response.to.have.status(204); });"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "auth": {
-                  "type": "bearer",
-                  "bearer": [
-                    {
-                      "key": "token",
-                      "value": "{{us1AdvToken}}",
-                      "type": "string"
-                    }
-                  ]
-                },
-                "method": "PATCH",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"status\": \"ACTIVE\"\n}"
-                },
-                "url": {
-                  "raw": "{{baseUrl}}/api/campaigns/{{us4CpcCampaignId}}/status",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "api",
-                    "campaigns",
-                    "{{us4CpcCampaignId}}",
-                    "status"
-                  ]
-                }
-              }
-            },
-            {
-              "name": "4. POST /api/v1/campaigns/{{us4CpcCampaignId}}/participations — Amine joins Serum eclat (201)",
+              "name": "1. POST /api/v1/campaigns/{{us4CpcCampaignId}}/participations — Amine joins Serum eclat (201)",
               "event": [
                 {
                   "listen": "test",
@@ -1327,6 +1510,166 @@
                   ]
                 },
                 "description": "S-24 (R-25): Visitor B billable click creates a 400 MAD commission; remaining = 200 (< 400), BudgetEpuise published once."
+              }
+            }
+          ]
+        },
+        {
+          "name": "US5 · Commission Decisions",
+          "description": "Set collection variables `us5CommissionId` (default 1 on fresh DB) and `us5RefuseCommissionId` from `affiliate_commissions` until US6 GET /api/v1/commissions is implemented.",
+          "item": [
+            {
+              "name": "1. PATCH /api/v1/commissions/{{us5CommissionId}} — S-05: Salma Validates Commission (200)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+                      "pm.test('Status is VALIDEE', function () {",
+                      "    pm.expect(pm.response.json().status).to.eql('VALIDEE');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{us1AdvToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"VALIDER\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/commissions/{{us5CommissionId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "commissions",
+                    "{{us5CommissionId}}"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "2. POST /api/v1/postbacks — S-26: Salma Declares CMD-1002 (201)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201 Created', function () { pm.response.to.have.status(201); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{us1AdvToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"clickId\": \"{{us2ClickId}}\",\n  \"orderId\": \"CMD-1002\",\n  \"type\": \"SALE\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/postbacks",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "postbacks"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "3. PATCH /api/v1/commissions/{{us5RefuseCommissionId}} — S-28: Salma Refuses Commission (200)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+                      "pm.test('Status is REFUSEE with motif', function () {",
+                      "    const json = pm.response.json();",
+                      "    pm.expect(json.status).to.eql('REFUSEE');",
+                      "    pm.expect(json.motif).to.eql('commande annulée');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{us1AdvToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"REFUSER\",\n  \"motif\": \"commande annulée\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/commissions/{{us5RefuseCommissionId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "commissions",
+                    "{{us5RefuseCommissionId}}"
+                  ]
+                }
               }
             }
           ]
@@ -1891,154 +2234,7 @@
               }
             },
             {
-              "name": "2. POST /api/offres — Create Offer for Postback Budget Exhaustion (201)",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('Status is 201 Created', function () { pm.response.to.have.status(201); });",
-                      "pm.collectionVariables.set('us4SmallOffreId', String(pm.response.json().id));"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "auth": {
-                  "type": "bearer",
-                  "bearer": [
-                    {
-                      "key": "token",
-                      "value": "{{us1AdvToken}}",
-                      "type": "string"
-                    }
-                  ]
-                },
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"title\": \"Coffret limite US4\",\n  \"description\": \"Offre pour tester le depassement de budget au postback\",\n  \"landingUrl\": \"https://brand.example.com/coffret\",\n  \"category\": \"COSMETICS\"\n}"
-                },
-                "url": {
-                  "raw": "{{baseUrl}}/api/offres",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "api",
-                    "offres"
-                  ]
-                }
-              }
-            },
-            {
-              "name": "3. POST /api/offres/{{us4SmallOffreId}}/campaigns — Create CPA_FIXED 50 MAD, budget 50 (201)",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('Status is 201 Created', function () { pm.response.to.have.status(201); });",
-                      "pm.collectionVariables.set('us4SmallCampaignId', String(pm.response.json().id));"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "auth": {
-                  "type": "bearer",
-                  "bearer": [
-                    {
-                      "key": "token",
-                      "value": "{{us1AdvToken}}",
-                      "type": "string"
-                    }
-                  ]
-                },
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"name\": \"Coffret 50 MAD\",\n  \"startDate\": \"{{us1StartDate}}\",\n  \"endDate\": \"{{us1EndDate}}\",\n  \"budget\": 50.0,\n  \"payoutModel\": \"CPA_FIXED\",\n  \"payoutValue\": 50.0\n}"
-                },
-                "url": {
-                  "raw": "{{baseUrl}}/api/offres/{{us4SmallOffreId}}/campaigns",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "api",
-                    "offres",
-                    "{{us4SmallOffreId}}",
-                    "campaigns"
-                  ]
-                }
-              }
-            },
-            {
-              "name": "4. PATCH /api/campaigns/{{us4SmallCampaignId}}/status — Activate Small Campaign (204)",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('Status is 204 No Content', function () { pm.response.to.have.status(204); });"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "auth": {
-                  "type": "bearer",
-                  "bearer": [
-                    {
-                      "key": "token",
-                      "value": "{{us1AdvToken}}",
-                      "type": "string"
-                    }
-                  ]
-                },
-                "method": "PATCH",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"status\": \"ACTIVE\"\n}"
-                },
-                "url": {
-                  "raw": "{{baseUrl}}/api/campaigns/{{us4SmallCampaignId}}/status",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "api",
-                    "campaigns",
-                    "{{us4SmallCampaignId}}",
-                    "status"
-                  ]
-                }
-              }
-            },
-            {
-              "name": "5. POST /api/v1/campaigns/{{us4SmallCampaignId}}/participations — Amine joins Small Campaign (201)",
+              "name": "2. POST /api/v1/campaigns/{{us4SmallCampaignId}}/participations — Amine joins Small Campaign (201)",
               "event": [
                 {
                   "listen": "test",
@@ -2215,6 +2411,249 @@
                   ]
                 },
                 "description": "R-24: Budget is 0 MAD remaining; postback is rejected with 409 ProblemDetail and nothing is stored."
+              }
+            }
+          ]
+        },
+        {
+          "name": "US5 · Edge Cases",
+          "item": [
+            {
+              "name": "1. PATCH /api/v1/commissions/{{us5RefuseCommissionId}} — S-29: Decide Already Refused Commission (409)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409 Conflict', function () { pm.response.to.have.status(409); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{us1AdvToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"VALIDER\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/commissions/{{us5RefuseCommissionId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "commissions",
+                    "{{us5RefuseCommissionId}}"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "2. PATCH /api/v1/commissions/{{us5CommissionId}} — R-27: REFUSER Without Motif (400)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400 Bad Request', function () { pm.response.to.have.status(400); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{us1AdvToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"REFUSER\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/commissions/{{us5CommissionId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "commissions",
+                    "{{us5CommissionId}}"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "3. PATCH /api/v1/commissions/{{us5CommissionId}} — S-27: Publisher Forbidden (403)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 403 Forbidden', function () { pm.response.to.have.status(403); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{us1PubToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"VALIDER\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/commissions/{{us5CommissionId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "commissions",
+                    "{{us5CommissionId}}"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "4. PATCH /api/v1/commissions/999999 — R-28: Unknown Commission (404)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 404 Not Found', function () { pm.response.to.have.status(404); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{us1AdvToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"VALIDER\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/commissions/999999",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "commissions",
+                    "999999"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "5. PATCH /api/v1/commissions/{{us5CommissionId}} — Missing Token (401)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 401 Unauthorized', function () { pm.response.to.have.status(401); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"VALIDER\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/commissions/{{us5CommissionId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "commissions",
+                    "{{us5CommissionId}}"
+                  ]
+                }
               }
             }
           ]
