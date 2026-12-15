@@ -1013,6 +1013,323 @@
               }
             }
           ]
+        },
+        {
+          "name": "US4 · Commissions & Budget (CPC)",
+          "item": [
+            {
+              "name": "1. POST /api/offres — Create Offer for Serum eclat (201)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201 Created', function () { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('us4CpcOffreId', String(pm.response.json().id));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{us1AdvToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Serum eclat US4\",\n  \"description\": \"Offre dediee au scenario CPC S-22..S-24\",\n  \"landingUrl\": \"https://brand.example.com/serum-eclat\",\n  \"category\": \"COSMETICS\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/offres",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "offres"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "2. POST /api/offres/{{us4CpcOffreId}}/campaigns — Create Serum eclat CPC 400 MAD, budget 1000 (201)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201 Created', function () { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('us4CpcCampaignId', String(pm.response.json().id));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{us1AdvToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Serum eclat\",\n  \"startDate\": \"{{us1StartDate}}\",\n  \"endDate\": \"{{us1EndDate}}\",\n  \"budget\": 1000.0,\n  \"payoutModel\": \"CPC\",\n  \"payoutValue\": 400.0\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/offres/{{us4CpcOffreId}}/campaigns",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "offres",
+                    "{{us4CpcOffreId}}",
+                    "campaigns"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "3. PATCH /api/campaigns/{{us4CpcCampaignId}}/status — Activate Serum eclat (204)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 204 No Content', function () { pm.response.to.have.status(204); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{us1AdvToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"ACTIVE\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/campaigns/{{us4CpcCampaignId}}/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "campaigns",
+                    "{{us4CpcCampaignId}}",
+                    "status"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "4. POST /api/v1/campaigns/{{us4CpcCampaignId}}/participations — Amine joins Serum eclat (201)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201 Created', function () { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('us4CpcCode', pm.response.json().code);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{us1PubToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/campaigns/{{us4CpcCampaignId}}/participations",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "campaigns",
+                    "{{us4CpcCampaignId}}",
+                    "participations"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "5. GET /r/{{us4CpcCode}} — S-22: Visitor A Billable Click, 400 MAD Commission (302)",
+              "protocolProfileBehavior": {
+                "followRedirects": false
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 302 Found', function () { pm.response.to.have.status(302); });",
+                      "pm.test('Location contains aff_click_id', function () {",
+                      "    pm.expect(pm.response.headers.get('Location')).to.include('aff_click_id=');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-Forwarded-For",
+                    "value": "203.0.113.10"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/r/{{us4CpcCode}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "r",
+                    "{{us4CpcCode}}"
+                  ]
+                },
+                "description": "S-22 (R-19, R-22): First billable click from Visitor A creates a 400 MAD EN_ATTENTE commission; remaining budget = 600."
+              }
+            },
+            {
+              "name": "6. GET /r/{{us4CpcCode}} — S-23: Visitor A Reclick Within 10 Min, No Commission (302)",
+              "protocolProfileBehavior": {
+                "followRedirects": false
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 302 Found', function () { pm.response.to.have.status(302); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-Forwarded-For",
+                    "value": "203.0.113.10"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/r/{{us4CpcCode}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "r",
+                    "{{us4CpcCode}}"
+                  ]
+                },
+                "description": "S-23 (R-10, R-19): Non-billable click redirects 302 without creating a commission; remaining budget stays 600."
+              }
+            },
+            {
+              "name": "7. GET /r/{{us4CpcCode}} — S-24: Visitor B Billable Click Exhausts Budget (302)",
+              "protocolProfileBehavior": {
+                "followRedirects": false
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 302 Found', function () { pm.response.to.have.status(302); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-Forwarded-For",
+                    "value": "203.0.113.11"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/r/{{us4CpcCode}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "r",
+                    "{{us4CpcCode}}"
+                  ]
+                },
+                "description": "S-24 (R-25): Visitor B billable click creates a 400 MAD commission; remaining = 200 (< 400), BudgetEpuise published once."
+              }
+            }
+          ]
         }
       ]
     },
@@ -1526,6 +1843,378 @@
                     "postbacks"
                   ]
                 }
+              }
+            }
+          ]
+        },
+        {
+          "name": "US4 · Edge Cases",
+          "item": [
+            {
+              "name": "1. GET /r/{{us4CpcCode}} — R-24: Visitor C Click With Insufficient CPC Budget Still Redirects (302)",
+              "protocolProfileBehavior": {
+                "followRedirects": false
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 302 Found (no commission created)', function () { pm.response.to.have.status(302); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-Forwarded-For",
+                    "value": "203.0.113.12"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/r/{{us4CpcCode}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "r",
+                    "{{us4CpcCode}}"
+                  ]
+                },
+                "description": "R-24: Remaining budget is 200 MAD (< 400 MAD). Click is stored and visitor is redirected 302 without creating a commission."
+              }
+            },
+            {
+              "name": "2. POST /api/offres — Create Offer for Postback Budget Exhaustion (201)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201 Created', function () { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('us4SmallOffreId', String(pm.response.json().id));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{us1AdvToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Coffret limite US4\",\n  \"description\": \"Offre pour tester le depassement de budget au postback\",\n  \"landingUrl\": \"https://brand.example.com/coffret\",\n  \"category\": \"COSMETICS\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/offres",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "offres"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "3. POST /api/offres/{{us4SmallOffreId}}/campaigns — Create CPA_FIXED 50 MAD, budget 50 (201)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201 Created', function () { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('us4SmallCampaignId', String(pm.response.json().id));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{us1AdvToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Coffret 50 MAD\",\n  \"startDate\": \"{{us1StartDate}}\",\n  \"endDate\": \"{{us1EndDate}}\",\n  \"budget\": 50.0,\n  \"payoutModel\": \"CPA_FIXED\",\n  \"payoutValue\": 50.0\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/offres/{{us4SmallOffreId}}/campaigns",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "offres",
+                    "{{us4SmallOffreId}}",
+                    "campaigns"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "4. PATCH /api/campaigns/{{us4SmallCampaignId}}/status — Activate Small Campaign (204)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 204 No Content', function () { pm.response.to.have.status(204); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{us1AdvToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"ACTIVE\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/campaigns/{{us4SmallCampaignId}}/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "campaigns",
+                    "{{us4SmallCampaignId}}",
+                    "status"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "5. POST /api/v1/campaigns/{{us4SmallCampaignId}}/participations — Amine joins Small Campaign (201)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201 Created', function () { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('us4SmallCode', pm.response.json().code);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{us1PubToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/campaigns/{{us4SmallCampaignId}}/participations",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "campaigns",
+                    "{{us4SmallCampaignId}}",
+                    "participations"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "6. GET /r/{{us4SmallCode}} — Visitor Click on Small Campaign (302)",
+              "protocolProfileBehavior": {
+                "followRedirects": false
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 302 Found', function () { pm.response.to.have.status(302); });",
+                      "const loc = pm.response.headers.get('Location');",
+                      "const match = loc.match(/aff_click_id=([0-9a-fA-F-]{36})/);",
+                      "pm.expect(match).to.not.be.null;",
+                      "pm.collectionVariables.set('us4SmallClickId', match[1]);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/r/{{us4SmallCode}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "r",
+                    "{{us4SmallCode}}"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "7. POST /api/v1/postbacks — 1st SALE Consumes All 50 MAD Budget (201)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 201 Created', function () { pm.response.to.have.status(201); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{us1AdvToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"clickId\": \"{{us4SmallClickId}}\",\n  \"orderId\": \"CMD-US4-001\",\n  \"type\": \"SALE\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/postbacks",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "postbacks"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "8. POST /api/v1/postbacks — R-24: 2nd SALE Rejected on Exhausted Budget (409)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 409 Conflict', function () { pm.response.to.have.status(409); });",
+                      "pm.test('Response is RFC 7807 ProblemDetail', function () {",
+                      "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{us1AdvToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"clickId\": \"{{us4SmallClickId}}\",\n  \"orderId\": \"CMD-US4-002\",\n  \"type\": \"SALE\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/postbacks",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "postbacks"
+                  ]
+                },
+                "description": "R-24: Budget is 0 MAD remaining; postback is rejected with 409 ProblemDetail and nothing is stored."
               }
             }
           ]

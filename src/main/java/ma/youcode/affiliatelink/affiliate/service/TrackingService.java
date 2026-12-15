@@ -3,17 +3,21 @@ package ma.youcode.affiliatelink.affiliate.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import ma.youcode.affiliatelink.affiliate.entity.Click;
+import ma.youcode.affiliatelink.affiliate.entity.Commission;
 import ma.youcode.affiliatelink.affiliate.entity.Participation;
 import ma.youcode.affiliatelink.affiliate.repository.ClickRepository;
+import ma.youcode.affiliatelink.affiliate.repository.CommissionRepository;
 import ma.youcode.affiliatelink.affiliate.repository.ParticipationRepository;
 import ma.youcode.affiliatelink.common.exception.ResourceNotFoundException;
 import ma.youcode.affiliatelink.offer.api.CampaignDto;
 import ma.youcode.affiliatelink.offer.api.CampaignStatus;
 import ma.youcode.affiliatelink.offer.api.OfferApi;
+import ma.youcode.affiliatelink.offer.api.PayoutModel;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.util.UriComponentsBuilder;
 
+import java.math.BigDecimal;
 import java.net.URI;
 import java.time.Clock;
 import java.time.Duration;
@@ -32,6 +36,8 @@ public class TrackingService {
 
     private final ParticipationRepository participationRepository;
     private final ClickRepository clickRepository;
+    private final CommissionRepository commissionRepository;
+    private final BudgetService budgetService;
     private final OfferApi offerApi;
     private final IpHashService ipHashService;
     private final Clock clock;
@@ -87,10 +93,29 @@ public class TrackingService {
                 .existsByParticipationIdAndIpHashAndBillableTrueAndCreatedAtAfter(
                         participation.getId(), ipHash, now.minus(DEDUP_WINDOW));
 
-        clickRepository.save(new Click(
-                clickId, participation.getId(), campaign.id(), ipHash, !recentBillable, now));
+        boolean billable = !recentBillable;
+        Click savedClick = clickRepository.save(new Click(
+                clickId, participation.getId(), campaign.id(), ipHash, billable, now));
         log.info("Click {} on participation {} (campaign {}), billable={}",
-                clickId, participation.getId(), campaign.id(), !recentBillable);
+                clickId, participation.getId(), campaign.id(), billable);
+
+        if (campaign.payoutModel() == PayoutModel.CPC && billable) {
+            BigDecimal commissionAmount = budgetService.calculateCommissionAmount(campaign, null);
+            if (budgetService.tryReserve(campaign, commissionAmount)) {
+                commissionRepository.save(Commission.forClick(
+                        participation.getId(),
+                        participation.getPublisherId(),
+                        campaign.id(),
+                        campaign.advertiserId(),
+                        savedClick.getId(),
+                        commissionAmount,
+                        now));
+                log.info("Commission {} MAD (EN_ATTENTE) created for CPC click {}", commissionAmount, clickId);
+            } else {
+                log.info("CPC click {} recorded without commission: insufficient budget for campaign {}",
+                        clickId, campaign.id());
+            }
+        }
 
         return target;
     }

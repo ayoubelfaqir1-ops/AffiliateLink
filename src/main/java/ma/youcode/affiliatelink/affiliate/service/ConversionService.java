@@ -5,10 +5,14 @@ import lombok.extern.slf4j.Slf4j;
 import ma.youcode.affiliatelink.affiliate.dto.ConversionResponse;
 import ma.youcode.affiliatelink.affiliate.dto.PostbackRequest;
 import ma.youcode.affiliatelink.affiliate.entity.Click;
+import ma.youcode.affiliatelink.affiliate.entity.Commission;
 import ma.youcode.affiliatelink.affiliate.entity.Conversion;
 import ma.youcode.affiliatelink.affiliate.entity.ConversionType;
+import ma.youcode.affiliatelink.affiliate.entity.Participation;
 import ma.youcode.affiliatelink.affiliate.repository.ClickRepository;
+import ma.youcode.affiliatelink.affiliate.repository.CommissionRepository;
 import ma.youcode.affiliatelink.affiliate.repository.ConversionRepository;
+import ma.youcode.affiliatelink.affiliate.repository.ParticipationRepository;
 import ma.youcode.affiliatelink.common.exception.BusinessRuleException;
 import ma.youcode.affiliatelink.common.exception.InvalidRequestException;
 import ma.youcode.affiliatelink.common.exception.ResourceNotFoundException;
@@ -40,6 +44,9 @@ public class ConversionService {
 
     private final ConversionRepository conversionRepository;
     private final ClickRepository clickRepository;
+    private final ParticipationRepository participationRepository;
+    private final CommissionRepository commissionRepository;
+    private final BudgetService budgetService;
     private final OfferApi offerApi;
     private final Clock clock;
 
@@ -107,8 +114,25 @@ public class ConversionService {
             return new PostbackResult(responseFor(conversion), false);
         }
 
-        // TODO US4: create the commission (R-20..R-22) and reserve the budget here, in this same transaction
-        log.info("Conversion {} created (order {}, campaign {})", conversion.getId(), request.orderId(), campaign.id());
+        BigDecimal commissionAmount = budgetService.calculateCommissionAmount(campaign, amount);
+        if (!budgetService.tryReserve(campaign, commissionAmount)) {
+            log.warn("Postback rejected: insufficient budget for campaign {} (order {})", campaign.id(), request.orderId());
+            throw new BusinessRuleException("Insufficient campaign budget");
+        }
+
+        Participation participation = participationRepository.findById(click.getParticipationId())
+                .orElseThrow(() -> new IllegalStateException("Participation not found for click " + click.getId()));
+        commissionRepository.save(Commission.forConversion(
+                participation.getId(),
+                participation.getPublisherId(),
+                campaign.id(),
+                advertiserId,
+                conversion.getId(),
+                commissionAmount,
+                now));
+
+        log.info("Conversion {} and commission {} MAD (EN_ATTENTE) created (order {}, campaign {})",
+                conversion.getId(), commissionAmount, request.orderId(), campaign.id());
         return new PostbackResult(responseFor(conversion), true);
     }
 
