@@ -76,6 +76,21 @@ public class BudgetService {
         return true;
     }
 
+    /**
+     * Releases {@code amount} back to the campaign budget when a commission is refused (R-29, ADR-0001).
+     * Acquires the same PESSIMISTIC_WRITE lock inside the caller's transaction.
+     */
+    @Transactional
+    public void release(Long campaignId, BigDecimal amount) {
+        CampaignBudget budget = campaignBudgetRepository.findByCampaignIdForUpdate(campaignId)
+                .orElseThrow(() -> new IllegalStateException("Budget row missing for campaign " + campaignId));
+
+        budget.releaseCommitted(amount);
+        campaignBudgetRepository.save(budget);
+        log.info("Released {} MAD back to campaign {} budget (committed={})",
+                amount, campaignId, budget.getCommitted());
+    }
+
     private static boolean isExhausted(CampaignDto campaign, BigDecimal remaining) {
         if (campaign.payoutModel() == PayoutModel.CPA_PERCENT) {
             return remaining.compareTo(BigDecimal.ZERO) == 0;
