@@ -18,6 +18,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -26,11 +28,13 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -190,5 +194,20 @@ class CommissionControllerTest {
                                 {"decision": "VALIDER"}
                                 """))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("R-30 / R-33: PUBLISHER lists own commissions with status filter -> 200 OK")
+    void publisherListsOwnCommissions() throws Exception {
+        CommissionResponse item = new CommissionResponse(
+                50L, 100L, 10L, 7L, null, 500L,
+                new BigDecimal("50.00"), CommissionStatus.REFUSEE, "commande annulée", Instant.parse("2026-12-10T12:00:00Z"));
+        when(commissionService.listCommissions(any(), eq(CommissionStatus.REFUSEE), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(item)));
+
+        mockMvc.perform(get("/api/v1/commissions?status=REFUSEE").with(user(publisher(10L))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].status").value("REFUSEE"))
+                .andExpect(jsonPath("$.content[0].motif").value("commande annulée"));
     }
 }
