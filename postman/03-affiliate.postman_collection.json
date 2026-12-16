@@ -3058,6 +3058,68 @@
               }
             }
           ]
+        },
+        {
+          "name": "US7 · Rate Limiting (Demo: AFFILIATE_POSTBACK_RATE_LIMIT=5)",
+          "description": "Start the app with AFFILIATE_POSTBACK_RATE_LIMIT=5 (default is 60). Send this request 6 times within 1 minute to trigger 429 ProblemDetail + Retry-After (S-31).",
+          "item": [
+            {
+              "name": "1. POST /api/v1/postbacks — S-31: Burst Postback (200/201 until limit, then 429 + Retry-After)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200/201 or 429 Too Many Requests', function () {",
+                      "    pm.expect(pm.response.code).to.be.oneOf([200, 201, 429]);",
+                      "});",
+                      "if (pm.response.code === 429) {",
+                      "    pm.test('429 returns ProblemDetail and Retry-After header', function () {",
+                      "        pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                      "        pm.expect(pm.response.headers.get('Retry-After')).to.match(/^\\d+$/);",
+                      "    });",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{us1AdvToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"clickId\": \"{{us2ClickId}}\",\n  \"orderId\": \"CMD-1001\",\n  \"type\": \"SALE\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/postbacks",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "postbacks"
+                  ]
+                }
+              }
+            }
+          ]
         }
       ]
     }

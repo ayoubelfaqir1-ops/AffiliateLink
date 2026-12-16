@@ -31,3 +31,6 @@ jwt:
 affiliate:
   public-base-url: ${AFFILIATE_PUBLIC_BASE_URL:http://localhost:8081}
   ip-hash-secret: ${AFFILIATE_IP_HASH_SECRET}
+  postback:
+    rate-limit:
+      per-minute: ${AFFILIATE_POSTBACK_RATE_LIMIT:60}
