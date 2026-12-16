@@ -9,12 +9,37 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 public interface ConversionRepository extends JpaRepository<Conversion, Long> {
 
+    interface CountProjection {
+        Long getGroupId();
+        long getTotal();
+    }
+
     /** R-12 idempotence lookup; backed by UNIQUE (advertiser_id, order_id). */
     Optional<Conversion> findByAdvertiserIdAndOrderId(Long advertiserId, String orderId);
+
+    @Query("""
+            SELECT cl.participationId AS groupId, COUNT(cv) AS total
+            FROM Conversion cv
+            JOIN Click cl ON cv.clickId = cl.id
+            WHERE cl.participationId IN :ids
+            GROUP BY cl.participationId
+            """)
+    List<CountProjection> countByParticipationIds(@Param("ids") Collection<Long> ids);
+
+    @Query("""
+            SELECT cl.campaignId AS groupId, COUNT(cv) AS total
+            FROM Conversion cv
+            JOIN Click cl ON cv.clickId = cl.id
+            WHERE cl.campaignId IN :ids
+            GROUP BY cl.campaignId
+            """)
+    List<CountProjection> countByCampaignIds(@Param("ids") Collection<Long> ids);
 
     /**
      * Inserts the conversion unless (advertiser_id, order_id) already exists; returns 1 if inserted, 0 if not.
