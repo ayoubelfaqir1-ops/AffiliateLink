@@ -3058,6 +3058,182 @@
               }
             }
           ]
+        },
+        {
+          "name": "US8 · Cross-Module Sync (S-25, S-33, S-34)",
+          "description": "Verifies async cross-module events: exhausted CPC campaign links return 404 (S-25), suspending Salma pauses her campaigns & deactivates links (S-33), and Amine's dashboard retains past commissions (S-34).",
+          "item": [
+            {
+              "name": "1. GET /r/{{us4CpcCode}} — S-25: Exhausted Serum eclat Link Deactivated (404)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 404 Not Found after BudgetEpuise', function () { pm.response.to.have.status(404); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-Forwarded-For",
+                    "value": "203.0.113.12"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/r/{{us4CpcCode}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "r",
+                    "{{us4CpcCode}}"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "2. PATCH /api/admin/profiles/{{us1AdvId}}/status — S-33: Kenza Suspends Salma (204)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 204 No Content', function () { pm.response.to.have.status(204); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{us1AdminToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"SUSPENDED\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/profiles/{{us1AdvId}}/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "profiles",
+                    "{{us1AdvId}}",
+                    "status"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "3. GET /r/{{us1ParticipationCode}} — S-33: Suspended Advertiser Link Returns 404",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 404 Not Found after AdvertiserSuspended', function () { pm.response.to.have.status(404); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/r/{{us1ParticipationCode}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "r",
+                    "{{us1ParticipationCode}}"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "4. GET /api/v1/dashboard/publisher — S-34: Amine Still Sees Past Commissions (200)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+                      "pm.test('Past participations remain listed', function () {",
+                      "    pm.expect(pm.response.json().content.length).to.be.greaterThan(0);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{us1PubToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/dashboard/publisher?page=0&size=20",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "dashboard",
+                    "publisher"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "0"
+                    },
+                    {
+                      "key": "size",
+                      "value": "20"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
         }
       ]
     }
