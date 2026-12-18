@@ -10,6 +10,7 @@ import java.time.Instant;
 public record PublisherDashboardRow(
         Long participationId,
         Long campaignId,
+        String campaignName,
         String code,
         boolean active,
         Instant joinedAt,

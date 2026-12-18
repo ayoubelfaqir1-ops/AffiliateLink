@@ -2,15 +2,13 @@ package ma.youcode.affiliatelink.security.controller;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import ma.youcode.affiliatelink.common.security.AuthenticatedUser;
 import ma.youcode.affiliatelink.security.dto.*;
 import ma.youcode.affiliatelink.security.service.AuthService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -55,5 +53,15 @@ public class AuthController {
     ) {
         authService.logout(request);
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/me")
+    public ResponseEntity<CurrentUserResponse> me(@AuthenticationPrincipal AuthenticatedUser currentUser) {
+        return ResponseEntity.ok(new CurrentUserResponse(
+                currentUser.id(),
+                currentUser.email(),
+                currentUser.role(),
+                currentUser.isAccountNonLocked()
+        ));
     }
 }

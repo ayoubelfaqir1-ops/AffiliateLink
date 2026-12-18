@@ -94,6 +94,17 @@ public class CampaignService {
         });
     }
 
+    @Transactional
+    public int endExpiredCampaigns(LocalDate today) {
+        List<Campaign> expired = campaignRepository.findByStatusAndEndDateBefore(CampaignStatus.ACTIVE, today);
+        expired.forEach(campaign -> {
+            log.info("Ending expired campaign ID: {} (endDate={})", campaign.getId(), campaign.getEndDate());
+            campaign.transitionTo(CampaignStatus.ENDED, today);
+            publishTransition(campaign, CampaignStatus.ACTIVE);
+        });
+        return expired.size();
+    }
+
     private void publishTransition(Campaign campaign, CampaignStatus previousStatus) {
         CampaignStatus current = campaign.getStatus();
         if (current == previousStatus) {

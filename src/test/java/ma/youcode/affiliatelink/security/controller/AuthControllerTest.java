@@ -2,6 +2,7 @@ package ma.youcode.affiliatelink.security.controller;
 
 import ma.youcode.affiliatelink.common.enums.Role;
 import ma.youcode.affiliatelink.common.exception.BusinessRuleException;
+import ma.youcode.affiliatelink.common.security.AuthenticatedUser;
 import ma.youcode.affiliatelink.security.JwtAuthenticationFilter;
 import ma.youcode.affiliatelink.security.SecurityConfig;
 import ma.youcode.affiliatelink.security.dto.AuthResponse;
@@ -26,6 +27,7 @@ import java.time.LocalDateTime;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -306,5 +308,25 @@ class AuthControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("GET /api/auth/me - Should return 200 with current user info when authenticated")
+    void shouldReturnCurrentUserWhenAuthenticated() throws Exception {
+        AuthenticatedUser principal = new AuthenticatedUser(10L, "amine@pub.ma", "", Role.PUBLISHER, true);
+
+        mockMvc.perform(get("/api/auth/me").with(user(principal)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(10))
+                .andExpect(jsonPath("$.email").value("amine@pub.ma"))
+                .andExpect(jsonPath("$.role").value("PUBLISHER"))
+                .andExpect(jsonPath("$.active").value(true));
+    }
+
+    @Test
+    @DisplayName("GET /api/auth/me - Should return 401 when unauthenticated")
+    void shouldReturn401OnMeWhenUnauthenticated() throws Exception {
+        mockMvc.perform(get("/api/auth/me"))
+                .andExpect(status().isUnauthorized());
     }
 }

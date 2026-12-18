@@ -194,6 +194,24 @@ class CampaignServiceTest {
             campaignService.pauseOnBudgetExhausted(7L);
             verifyNoMoreInteractions(eventPublisher);
         }
+
+        @Test
+        @DisplayName("endExpiredCampaigns ends expired ACTIVE campaigns and publishes CampagneTerminee")
+        void shouldEndExpiredCampaignsAndPublishEvent() {
+            Campaign expired = TestDataFactory.aCampaign();
+            ReflectionTestUtils.setField(expired, "id", 8L);
+            ReflectionTestUtils.setField(expired, "status", CampaignStatus.ACTIVE);
+            LocalDate today = LocalDate.of(2026, 12, 17);
+
+            when(campaignRepository.findByStatusAndEndDateBefore(CampaignStatus.ACTIVE, today))
+                    .thenReturn(List.of(expired));
+
+            int count = campaignService.endExpiredCampaigns(today);
+
+            assertThat(count).isEqualTo(1);
+            assertThat(expired.getStatus()).isEqualTo(CampaignStatus.ENDED);
+            verify(eventPublisher).publishEvent(new CampagneTerminee(8L));
+        }
     }
 }
 
