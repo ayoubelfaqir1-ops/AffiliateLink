@@ -2,6 +2,7 @@ package ma.youcode.affiliatelink.affiliate.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import ma.youcode.affiliatelink.affiliate.config.AffiliateProperties;
 import ma.youcode.affiliatelink.affiliate.dto.ConversionResponse;
 import ma.youcode.affiliatelink.affiliate.dto.PostbackRequest;
 import ma.youcode.affiliatelink.affiliate.entity.Click;
@@ -40,14 +41,13 @@ import java.util.UUID;
 @Transactional(readOnly = true)
 public class ConversionService {
 
-    private static final Duration CLICK_MAX_AGE = Duration.ofDays(30);
-
     private final ConversionRepository conversionRepository;
     private final ClickRepository clickRepository;
     private final ParticipationRepository participationRepository;
     private final CommissionRepository commissionRepository;
     private final BudgetService budgetService;
     private final OfferApi offerApi;
+    private final AffiliateProperties properties;
     private final Clock clock;
 
     /**
@@ -78,11 +78,12 @@ public class ConversionService {
             throw new AccessDeniedException("This click does not belong to one of your campaigns");
         }
 
-        // R-15: exactly 30 days is still allowed
+        // R-15: exact attribution window boundary is still allowed
+        Duration attributionWindow = properties.attributionWindow();
         Instant now = clock.instant();
-        if (click.getCreatedAt().plus(CLICK_MAX_AGE).isBefore(now)) {
-            log.warn("Postback rejected: click {} is older than 30 days", request.clickId());
-            throw new BusinessRuleException("The click is older than 30 days");
+        if (click.getCreatedAt().plus(attributionWindow).isBefore(now)) {
+            log.warn("Postback rejected: click {} is older than {}", request.clickId(), attributionWindow);
+            throw new BusinessRuleException("The click is older than " + formatWindow(attributionWindow));
         }
 
         // R-16
@@ -150,6 +151,14 @@ public class ConversionService {
                 .map(Click::getClickId)
                 .orElseThrow(() -> new IllegalStateException("Click of conversion " + conversion.getId() + " not found"));
         return ConversionResponse.from(conversion, publicClickId);
+    }
+
+    private static String formatWindow(Duration window) {
+        long days = window.toDays();
+        if (days > 0 && window.equals(Duration.ofDays(days))) {
+            return days == 1 ? "1 day" : days + " days";
+        }
+        return window.toString();
     }
 
     private static void requireTypeMatchesModel(PayoutModel model, ConversionType type) {

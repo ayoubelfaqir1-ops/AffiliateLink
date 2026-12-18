@@ -1,0 +1,28 @@
+spring:
+  application:
+    name: affiliateLink
+  profiles:
+    default: dev
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  output:
+    ansi:
+      enabled: ALWAYS
+
+server:
+  port: ${SERVER_PORT:8081}
+  forward-headers-strategy: native
+
+jwt:
+  access-expiration-ms: ${JWT_ACCESS_EXPIRATION_MS:900000}
+  refresh-expiration-ms: ${JWT_REFRESH_EXPIRATION_MS:604800000}
+
+affiliate:
+  public-base-url: ${AFFILIATE_PUBLIC_BASE_URL:http://localhost:8081}
+  attribution-window: ${AFFILIATE_ATTRIBUTION_WINDOW:30d}
+  click-dedup-window: ${AFFILIATE_CLICK_DEDUP_WINDOW:10m}
+  postback:
+    rate-limit:
+      per-minute: ${AFFILIATE_POSTBACK_RATE_LIMIT_PER_MINUTE:60}

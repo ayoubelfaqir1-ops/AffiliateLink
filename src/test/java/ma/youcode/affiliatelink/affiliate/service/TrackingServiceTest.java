@@ -1,5 +1,6 @@
 package ma.youcode.affiliatelink.affiliate.service;
 
+import ma.youcode.affiliatelink.affiliate.config.AffiliateProperties;
 import ma.youcode.affiliatelink.affiliate.entity.Click;
 import ma.youcode.affiliatelink.affiliate.entity.Commission;
 import ma.youcode.affiliatelink.affiliate.entity.CommissionStatus;
@@ -46,6 +47,13 @@ class TrackingServiceTest {
 
     private static final Instant NOW = Instant.parse("2026-12-09T20:00:00Z");
     private static final LocalDate TODAY = LocalDate.of(2026, 12, 9);
+    private static final AffiliateProperties PROPERTIES = new AffiliateProperties(
+            "http://localhost:8081",
+            "test-secret",
+            Duration.ofDays(30),
+            Duration.ofMinutes(10),
+            new AffiliateProperties.Postback(new AffiliateProperties.Postback.RateLimit(60))
+    );
 
     @Mock
     private ParticipationRepository participationRepository;
@@ -72,7 +80,7 @@ class TrackingServiceTest {
         Clock fixedClock = Clock.fixed(NOW, ZoneOffset.UTC);
         trackingService = new TrackingService(
                 participationRepository, clickRepository, commissionRepository, budgetService,
-                offerApi, ipHashService, fixedClock
+                offerApi, ipHashService, PROPERTIES, fixedClock
         );
     }
 
@@ -369,5 +377,35 @@ class TrackingServiceTest {
         assertThat(redirect.toString()).contains("aff_click_id=");
         verify(clickRepository).save(any(Click.class));
         verify(commissionRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("US1: custom clickDedupWindow from AffiliateProperties overrides the 10-minute default")
+    void customClickDedupWindowIsApplied() {
+        AffiliateProperties customProps = new AffiliateProperties(
+                "http://localhost:8081",
+                "test-secret",
+                Duration.ofDays(30),
+                Duration.ofMinutes(30),
+                new AffiliateProperties.Postback(new AffiliateProperties.Postback.RateLimit(60))
+        );
+        TrackingService customService = new TrackingService(
+                participationRepository, clickRepository, commissionRepository, budgetService,
+                offerApi, ipHashService, customProps, Clock.fixed(NOW, ZoneOffset.UTC)
+        );
+        Participation participation = activeParticipation();
+        when(participationRepository.findByCode("abc1234567")).thenReturn(Optional.of(participation));
+        when(offerApi.getCampaignById(20L)).thenReturn(campaignWithStatus(CampaignStatus.ACTIVE));
+        when(ipHashService.hash("1.2.3.4")).thenReturn("a".repeat(64));
+        when(clickRepository.existsByParticipationIdAndIpHashAndBillableTrueAndCreatedAtAfter(
+                participation.getId(), "a".repeat(64), NOW.minus(Duration.ofMinutes(30))
+        )).thenReturn(true);
+        when(clickRepository.save(any(Click.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        customService.trackAndResolveRedirect("abc1234567", "1.2.3.4");
+
+        ArgumentCaptor<Click> clickCaptor = ArgumentCaptor.forClass(Click.class);
+        verify(clickRepository).save(clickCaptor.capture());
+        assertThat(clickCaptor.getValue().isBillable()).isFalse();
     }
 }

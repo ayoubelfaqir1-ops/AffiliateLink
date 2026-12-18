@@ -4,14 +4,26 @@ import ma.youcode.affiliatelink.affiliate.config.AffiliateProperties;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @DisplayName("Affiliate Module: IpHashService Unit Tests")
 class IpHashServiceTest {
 
+    private static AffiliateProperties props(String secret) {
+        return new AffiliateProperties(
+                "http://localhost:8081",
+                secret,
+                Duration.ofDays(30),
+                Duration.ofMinutes(10),
+                new AffiliateProperties.Postback(new AffiliateProperties.Postback.RateLimit(60))
+        );
+    }
+
     private final IpHashService ipHashService = new IpHashService(
-            new AffiliateProperties("http://localhost:8081", "test-hmac-secret-at-least-32-characters")
+            props("test-hmac-secret-at-least-32-characters")
     );
 
     @Test
@@ -37,7 +49,7 @@ class IpHashServiceTest {
     @DisplayName("R-09: produces different hashes for different IPs or secrets")
     void differsForDifferentIpOrSecret() {
         IpHashService otherSecretService = new IpHashService(
-                new AffiliateProperties("http://localhost:8081", "another-secret-key-at-least-32-chars")
+                props("another-secret-key-at-least-32-chars")
         );
 
         assertThat(ipHashService.hash("10.0.0.1"))
@@ -48,7 +60,7 @@ class IpHashServiceTest {
     @Test
     @DisplayName("R-09: known HMAC-SHA256 test vector")
     void knownVector() {
-        IpHashService service = new IpHashService(new AffiliateProperties("http://localhost:8081", "key"));
+        IpHashService service = new IpHashService(props("key"));
 
         assertThat(service.hash("The quick brown fox jumps over the lazy dog"))
                 .isEqualTo("f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8");
@@ -57,9 +69,9 @@ class IpHashServiceTest {
     @Test
     @DisplayName("Missing or blank secret fails fast at startup")
     void missingSecretFailsFast() {
-        assertThatThrownBy(() -> new IpHashService(new AffiliateProperties("http://localhost:8081", " ")))
+        assertThatThrownBy(() -> new IpHashService(props(" ")))
                 .isInstanceOf(IllegalStateException.class);
-        assertThatThrownBy(() -> new IpHashService(new AffiliateProperties("http://localhost:8081", null)))
+        assertThatThrownBy(() -> new IpHashService(props(null)))
                 .isInstanceOf(IllegalStateException.class);
     }
 }

@@ -1,0 +1,28 @@
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  docker:
+    compose:
+      enabled: false
+  jpa:
+    show-sql: false
+  output:
+    ansi:
+      enabled: DETECT
+
+server:
+  shutdown: graceful
+
+logging:
+  level:
+    root: WARN
+    ma.youcode.affiliatelink: INFO
+
+jwt:
+  secret: ${JWT_SECRET}
+
+affiliate:
+  public-base-url: ${AFFILIATE_PUBLIC_BASE_URL}
+  ip-hash-secret: ${AFFILIATE_IP_HASH_SECRET}

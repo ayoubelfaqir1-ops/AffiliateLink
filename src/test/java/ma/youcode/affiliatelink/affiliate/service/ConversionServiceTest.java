@@ -1,5 +1,6 @@
 package ma.youcode.affiliatelink.affiliate.service;
 
+import ma.youcode.affiliatelink.affiliate.config.AffiliateProperties;
 import ma.youcode.affiliatelink.affiliate.dto.PostbackRequest;
 import ma.youcode.affiliatelink.affiliate.entity.Click;
 import ma.youcode.affiliatelink.affiliate.entity.Commission;
@@ -53,6 +54,13 @@ class ConversionServiceTest {
     private static final Long CLICK_DB_ID = 42L;
     private static final UUID CLICK_UUID = UUID.fromString("11111111-1111-1111-1111-111111111111");
     private static final String ORDER_ID = "CMD-1001";
+    private static final AffiliateProperties PROPERTIES = new AffiliateProperties(
+            "http://localhost:8081",
+            "test-secret",
+            Duration.ofDays(30),
+            Duration.ofMinutes(10),
+            new AffiliateProperties.Postback(new AffiliateProperties.Postback.RateLimit(60))
+    );
 
     @Mock private ConversionRepository conversionRepository;
     @Mock private ClickRepository clickRepository;
@@ -67,7 +75,7 @@ class ConversionServiceTest {
     void setUp() {
         service = new ConversionService(
                 conversionRepository, clickRepository, participationRepository,
-                commissionRepository, budgetService, offerApi, Clock.fixed(NOW, ZoneOffset.UTC));
+                commissionRepository, budgetService, offerApi, PROPERTIES, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     // ---------- fixtures ----------
@@ -349,5 +357,31 @@ class ConversionServiceTest {
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessageContaining("budget");
         verify(commissionRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("US1: custom attributionWindow from AffiliateProperties overrides the 30-day default")
+    void customAttributionWindowIsApplied() {
+        AffiliateProperties customProps = new AffiliateProperties(
+                "http://localhost:8081",
+                "test-secret",
+                Duration.ofDays(7),
+                Duration.ofMinutes(10),
+                new AffiliateProperties.Postback(new AffiliateProperties.Postback.RateLimit(60))
+        );
+        ConversionService customService = new ConversionService(
+                conversionRepository, clickRepository, participationRepository,
+                commissionRepository, budgetService, offerApi, customProps, Clock.fixed(NOW, ZoneOffset.UTC));
+
+        when(conversionRepository.findByAdvertiserIdAndOrderId(ADVERTISER_ID, ORDER_ID)).thenReturn(Optional.empty());
+        when(clickRepository.findByClickId(CLICK_UUID))
+                .thenReturn(Optional.of(click(NOW.minus(Duration.ofDays(8)))));
+        when(offerApi.getCampaignById(CAMPAIGN_ID))
+                .thenReturn(campaign(PayoutModel.CPA_FIXED, CampaignStatus.ACTIVE, ADVERTISER_ID));
+
+        assertThatThrownBy(() -> customService.declare(ADVERTISER_ID, request(ConversionType.SALE, null)))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("7 days");
+        assertNothingInserted();
     }
 }

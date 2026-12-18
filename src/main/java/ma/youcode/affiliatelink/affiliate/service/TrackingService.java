@@ -2,6 +2,7 @@ package ma.youcode.affiliatelink.affiliate.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import ma.youcode.affiliatelink.affiliate.config.AffiliateProperties;
 import ma.youcode.affiliatelink.affiliate.entity.Click;
 import ma.youcode.affiliatelink.affiliate.entity.Commission;
 import ma.youcode.affiliatelink.affiliate.entity.Participation;
@@ -20,7 +21,6 @@ import org.springframework.web.util.UriComponentsBuilder;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -31,7 +31,6 @@ import java.util.UUID;
 @Transactional(readOnly = true)
 public class TrackingService {
 
-    private static final Duration DEDUP_WINDOW = Duration.ofMinutes(10);
     private static final String CLICK_ID_PARAM = "aff_click_id";
 
     private final ParticipationRepository participationRepository;
@@ -40,6 +39,7 @@ public class TrackingService {
     private final BudgetService budgetService;
     private final OfferApi offerApi;
     private final IpHashService ipHashService;
+    private final AffiliateProperties properties;
     private final Clock clock;
 
     /**
@@ -91,7 +91,7 @@ public class TrackingService {
         String ipHash = ipHashService.hash(clientIp);
         boolean recentBillable = clickRepository
                 .existsByParticipationIdAndIpHashAndBillableTrueAndCreatedAtAfter(
-                        participation.getId(), ipHash, now.minus(DEDUP_WINDOW));
+                        participation.getId(), ipHash, now.minus(properties.clickDedupWindow()));
 
         boolean billable = !recentBillable;
         Click savedClick = clickRepository.save(new Click(
