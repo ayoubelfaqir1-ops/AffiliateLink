@@ -31,6 +31,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -94,6 +95,8 @@ class DashboardServiceTest {
 
         when(participationRepository.findByPublisherId(PUBLISHER_ID, pageable))
                 .thenReturn(new PageImpl<>(List.of(p), pageable, 1));
+        when(offerApi.getCampaignsByIds(List.of(CAMPAIGN_ID)))
+                .thenReturn(Map.of(CAMPAIGN_ID, campaign(ADVERTISER_ID)));
         when(clickRepository.aggregateByParticipationIds(List.of(PARTICIPATION_ID)))
                 .thenReturn(List.of(clickStats(PARTICIPATION_ID, 3, 2)));
         when(conversionRepository.countByParticipationIds(List.of(PARTICIPATION_ID)))
@@ -108,6 +111,7 @@ class DashboardServiceTest {
 
         assertThat(result.getContent()).hasSize(1);
         PublisherDashboardRow row = result.getContent().get(0);
+        assertThat(row.campaignName()).isEqualTo("Crème solaire");
         assertThat(row.totalClicks()).isEqualTo(3);
         assertThat(row.billableClicks()).isEqualTo(2);
         assertThat(row.nonBillableClicks()).isEqualTo(1);

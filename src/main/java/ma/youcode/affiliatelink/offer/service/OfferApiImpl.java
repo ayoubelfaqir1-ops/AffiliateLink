@@ -12,6 +12,11 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -38,5 +43,15 @@ public class OfferApiImpl implements OfferApi {
     public Page<CampaignDto> getCampaignsByAdvertiser(Long advertiserId, Pageable pageable) {
         return campaignRepository.findByOffreAdvertiserId(advertiserId, pageable)
             .map(campaignMapper::toDto);
+    }
+
+    @Override
+    public Map<Long, CampaignDto> getCampaignsByIds(Collection<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return Map.of();
+        }
+        return campaignRepository.findAllById(ids).stream()
+            .map(campaignMapper::toDto)
+            .collect(Collectors.toMap(CampaignDto::id, Function.identity()));
     }
 }

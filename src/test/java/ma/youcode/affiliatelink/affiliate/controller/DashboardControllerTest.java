@@ -60,7 +60,7 @@ class DashboardControllerTest {
     @DisplayName("S-06: PUBLISHER accesses publisher dashboard -> 200 OK")
     void publisherDashboardOk() throws Exception {
         PublisherDashboardRow row = new PublisherDashboardRow(
-                100L, 7L, "code123456", true, Instant.parse("2026-12-10T10:00:00Z"),
+                100L, 7L, "Crème solaire", "code123456", true, Instant.parse("2026-12-10T10:00:00Z"),
                 3, 2, 1, 2, BigDecimal.ZERO, new BigDecimal("50.00"));
         when(dashboardService.getPublisherDashboard(eq(10L), any()))
                 .thenReturn(new PageImpl<>(List.of(row)));

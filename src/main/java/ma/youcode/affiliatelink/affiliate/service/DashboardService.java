@@ -53,12 +53,15 @@ public class DashboardService {
         }
 
         List<Long> ids = page.getContent().stream().map(Participation::getId).toList();
+        List<Long> campaignIds = page.getContent().stream().map(Participation::getCampaignId).distinct().toList();
+        Map<Long, CampaignDto> campaignsById = offerApi.getCampaignsByIds(campaignIds);
         Map<Long, ClickStatsProjection> clicksById = toClickMap(clickRepository.aggregateByParticipationIds(ids));
         Map<Long, Long> conversionsById = toCountMap(conversionRepository.countByParticipationIds(ids));
         Map<Long, EarningsPair> earningsById = toEarningsMap(commissionRepository.sumEarningsByParticipationIds(ids));
 
         List<PublisherDashboardRow> rows = page.getContent().stream()
-                .map(p -> toPublisherRow(p, clicksById.get(p.getId()),
+                .map(p -> toPublisherRow(p, campaignsById.get(p.getCampaignId()),
+                        clicksById.get(p.getId()),
                         conversionsById.getOrDefault(p.getId(), 0L),
                         earningsById.getOrDefault(p.getId(), EarningsPair.EMPTY)))
                 .toList();
@@ -95,12 +98,14 @@ public class DashboardService {
                 .toList();
     }
 
-    private static PublisherDashboardRow toPublisherRow(Participation p, ClickStatsProjection clicks,
+    private static PublisherDashboardRow toPublisherRow(Participation p, CampaignDto campaign,
+                                                        ClickStatsProjection clicks,
                                                         long conversions, EarningsPair earnings) {
         long total = clicks != null ? clicks.getTotalClicks() : 0L;
         long billable = clicks != null ? clicks.getBillableClicks() : 0L;
+        String campaignName = campaign != null ? campaign.name() : null;
         return new PublisherDashboardRow(
-                p.getId(), p.getCampaignId(), p.getCode(), p.isActive(), p.getJoinedAt(),
+                p.getId(), p.getCampaignId(), campaignName, p.getCode(), p.isActive(), p.getJoinedAt(),
                 total, billable, total - billable, conversions,
                 earnings.pending(), earnings.validated()
         );
