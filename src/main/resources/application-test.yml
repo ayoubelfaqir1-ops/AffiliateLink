@@ -1,0 +1,10 @@
+spring:
+  docker:
+    compose:
+      enabled: false
+  jpa:
+    show-sql: false
+
+logging:
+  level:
+    ma.youcode.affiliatelink: DEBUG

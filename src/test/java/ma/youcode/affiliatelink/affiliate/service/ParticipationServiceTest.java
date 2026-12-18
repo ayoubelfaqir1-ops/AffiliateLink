@@ -22,6 +22,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -41,6 +42,13 @@ class ParticipationServiceTest {
     private static final Long ADVERTISER_ID = 20L;
     private static final String BASE_URL = "http://localhost:8081";
     private static final Instant NOW = Instant.parse("2026-12-09T10:00:00Z");
+    private static final AffiliateProperties PROPERTIES = new AffiliateProperties(
+            BASE_URL,
+            "test-secret",
+            Duration.ofDays(30),
+            Duration.ofMinutes(10),
+            new AffiliateProperties.Postback(new AffiliateProperties.Postback.RateLimit(60))
+    );
 
     @Mock private ParticipationRepository participationRepository;
     @Mock private OfferApi offerApi;
@@ -53,7 +61,7 @@ class ParticipationServiceTest {
     void setUp() {
         service = new ParticipationService(
                 participationRepository, offerApi, publisherApi, linkCodeGenerator,
-                new AffiliateProperties(BASE_URL, "test-secret"), Clock.fixed(NOW, ZoneOffset.UTC));
+                PROPERTIES, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     private static CampaignDto campaign(CampaignStatus status) {
