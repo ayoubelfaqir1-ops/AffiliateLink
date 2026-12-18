@@ -7,6 +7,9 @@ import ma.youcode.affiliatelink.offer.dto.CampaignResponse;
 import ma.youcode.affiliatelink.offer.dto.UpdateCampaignStatusRequest;
 import ma.youcode.affiliatelink.offer.entity.Campaign;
 import ma.youcode.affiliatelink.offer.api.CampaignStatus;
+import ma.youcode.affiliatelink.offer.api.CampagneMiseEnPause;
+import ma.youcode.affiliatelink.offer.api.CampagneReactivee;
+import ma.youcode.affiliatelink.offer.api.CampagneTerminee;
 import ma.youcode.affiliatelink.offer.api.PayoutModel;
 import ma.youcode.affiliatelink.offer.entity.Offre;
 import ma.youcode.affiliatelink.offer.mapper.CampaignMapper;
@@ -20,7 +23,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -40,6 +45,9 @@ class CampaignServiceTest {
 
     @Mock
     private CampaignMapper campaignMapper;
+
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
     private CampaignService campaignService;
@@ -147,6 +155,44 @@ class CampaignServiceTest {
             assertThatThrownBy(() -> campaignService.updateStatus(1L, new UpdateCampaignStatusRequest(CampaignStatus.ACTIVE), 99L))
                     .isInstanceOf(AccessDeniedException.class)
                     .hasMessageContaining("own");
+        }
+
+        @Test
+        @DisplayName("R-38 / R-42: updateStatus publishes CampagneMiseEnPause, CampagneReactivee, and CampagneTerminee")
+        void shouldPublishLifecycleEventsOnStatusTransitions() {
+            Offre offre = new Offre(10L, "Test Offer", "Description", "https://example.com", Niche.TECH);
+            Campaign campaign = TestDataFactory.aCampaign();
+            ReflectionTestUtils.setField(campaign, "id", 1L);
+            ReflectionTestUtils.setField(campaign, "status", CampaignStatus.ACTIVE);
+            offre.addCampaign(campaign);
+
+            when(campaignRepository.findById(1L)).thenReturn(Optional.of(campaign));
+
+            campaignService.updateStatus(1L, new UpdateCampaignStatusRequest(CampaignStatus.PAUSED), 10L);
+            verify(eventPublisher).publishEvent(new CampagneMiseEnPause(1L));
+
+            campaignService.updateStatus(1L, new UpdateCampaignStatusRequest(CampaignStatus.ACTIVE), 10L);
+            verify(eventPublisher).publishEvent(new CampagneReactivee(1L));
+
+            campaignService.updateStatus(1L, new UpdateCampaignStatusRequest(CampaignStatus.ENDED), 10L);
+            verify(eventPublisher).publishEvent(new CampagneTerminee(1L));
+        }
+
+        @Test
+        @DisplayName("R-37: pauseOnBudgetExhausted pauses ACTIVE campaign and publishes CampagneMiseEnPause once")
+        void shouldPauseActiveCampaignOnBudgetExhaustedIdempotently() {
+            Campaign campaign = TestDataFactory.aCampaign();
+            ReflectionTestUtils.setField(campaign, "id", 7L);
+            ReflectionTestUtils.setField(campaign, "status", CampaignStatus.ACTIVE);
+            when(campaignRepository.findById(7L)).thenReturn(Optional.of(campaign));
+
+            campaignService.pauseOnBudgetExhausted(7L);
+            assertThat(campaign.getStatus()).isEqualTo(CampaignStatus.PAUSED);
+            verify(eventPublisher, times(1)).publishEvent(new CampagneMiseEnPause(7L));
+
+            // Re-delivery is a no-op
+            campaignService.pauseOnBudgetExhausted(7L);
+            verifyNoMoreInteractions(eventPublisher);
         }
     }
 }
