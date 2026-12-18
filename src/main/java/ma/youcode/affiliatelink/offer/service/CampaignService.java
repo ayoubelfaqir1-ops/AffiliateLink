@@ -44,11 +44,16 @@ public class CampaignService {
                 .orElseThrow(() -> new ResourceNotFoundException("Campaign not found with id: " + id));
 
         if (!campaign.getOffre().getAdvertiserId().equals(advertiserId)) {
+            log.atWarn()
+                    .addKeyValue("event", "campaign.status_rejected")
+                    .addKeyValue("reason", "not_owner")
+                    .addKeyValue("campaignId", id)
+                    .addKeyValue("advertiserId", advertiserId)
+                    .log("Campaign status update rejected: advertiser does not own campaign");
             throw new AccessDeniedException("You do not own this campaign");
         }
 
         CampaignStatus targetStatus = request.status();
-        log.info("Transitioning campaign ID: {} from {} to {}", id, campaign.getStatus(), targetStatus);
 
         if (targetStatus == CampaignStatus.ACTIVE) {
             Long offerId = campaign.getOffre().getId();
@@ -56,7 +61,13 @@ public class CampaignService {
             campaignRepository.findByOffreIdAndStatus(offerId, CampaignStatus.ACTIVE)
                     .filter(existing -> !existing.getId().equals(campaign.getId()))
                     .ifPresent(existingActive -> {
-                        log.info("Auto-pausing previously active campaign ID: {} on offer ID: {}", existingActive.getId(), offerId);
+                        log.atInfo()
+                                .addKeyValue("event", "campaign.paused")
+                                .addKeyValue("reason", "replaced_by_active_campaign")
+                                .addKeyValue("campaignId", existingActive.getId())
+                                .addKeyValue("offerId", offerId)
+                                .addKeyValue("replacedByCampaignId", id)
+                                .log("Auto-pausing previously active campaign on offer");
                         existingActive.pause();
                         publishTransition(existingActive, CampaignStatus.ACTIVE);
                     });
@@ -65,29 +76,44 @@ public class CampaignService {
         CampaignStatus previousStatus = campaign.getStatus();
         campaign.transitionTo(targetStatus, LocalDate.now());
         publishTransition(campaign, previousStatus);
-        
-        log.info("Successfully updated campaign ID: {} to status: {}", id, targetStatus);
+
+        String eventName = targetStatus == CampaignStatus.PAUSED ? "campaign.paused" : "campaign.status_updated";
+        log.atInfo()
+                .addKeyValue("event", eventName)
+                .addKeyValue("reason", "manual_transition")
+                .addKeyValue("campaignId", id)
+                .addKeyValue("advertiserId", advertiserId)
+                .addKeyValue("previousStatus", previousStatus)
+                .addKeyValue("newStatus", targetStatus)
+                .log("Campaign status updated");
         return campaignMapper.toResponse(campaign);
     }
 
     @Transactional
     public void pauseActiveCampaignsForAdvertiser(Long advertiserId) {
-        log.info("Pausing all active campaigns for suspended advertiser ID: {}", advertiserId);
         List<Campaign> campaigns = campaignRepository.findByOffreAdvertiserIdAndStatus(advertiserId,
                 CampaignStatus.ACTIVE);
         campaigns.forEach(campaign -> {
-            log.info("Pausing campaign ID: {} for suspended advertiser ID: {}", campaign.getId(), advertiserId);
+            log.atInfo()
+                    .addKeyValue("event", "campaign.paused")
+                    .addKeyValue("reason", "advertiser_suspended")
+                    .addKeyValue("campaignId", campaign.getId())
+                    .addKeyValue("advertiserId", advertiserId)
+                    .log("Campaign paused because advertiser was suspended");
             campaign.pause();
             publishTransition(campaign, CampaignStatus.ACTIVE);
         });
-        log.info("Paused {} active campaign(s) for advertiser ID: {}", campaigns.size(), advertiserId);
     }
 
     @Transactional
     public void pauseOnBudgetExhausted(Long campaignId) {
         campaignRepository.findById(campaignId).ifPresent(campaign -> {
             if (campaign.getStatus() == CampaignStatus.ACTIVE) {
-                log.info("Pausing campaign ID: {} due to exhausted budget", campaignId);
+                log.atInfo()
+                        .addKeyValue("event", "campaign.paused")
+                        .addKeyValue("reason", "budget_exhausted")
+                        .addKeyValue("campaignId", campaignId)
+                        .log("Campaign paused because budget was exhausted");
                 campaign.pause();
                 publishTransition(campaign, CampaignStatus.ACTIVE);
             }
@@ -98,7 +124,12 @@ public class CampaignService {
     public int endExpiredCampaigns(LocalDate today) {
         List<Campaign> expired = campaignRepository.findByStatusAndEndDateBefore(CampaignStatus.ACTIVE, today);
         expired.forEach(campaign -> {
-            log.info("Ending expired campaign ID: {} (endDate={})", campaign.getId(), campaign.getEndDate());
+            log.atInfo()
+                    .addKeyValue("event", "campaign.ended")
+                    .addKeyValue("reason", "expired")
+                    .addKeyValue("campaignId", campaign.getId())
+                    .addKeyValue("endDate", campaign.getEndDate())
+                    .log("Expired campaign ended");
             campaign.transitionTo(CampaignStatus.ENDED, today);
             publishTransition(campaign, CampaignStatus.ACTIVE);
         });

@@ -39,31 +39,72 @@ public class CommissionService {
     @Transactional
     public CommissionResponse decide(Long advertiserId, Long commissionId, CommissionDecisionRequest request) {
         Commission commission = commissionRepository.findById(commissionId)
-                .orElseThrow(() -> new ResourceNotFoundException("Commission not found"));
+                .orElseThrow(() -> {
+                    log.atWarn()
+                            .addKeyValue("event", "commission.decision_rejected")
+                            .addKeyValue("reason", "commission_not_found")
+                            .addKeyValue("commissionId", commissionId)
+                            .addKeyValue("advertiserId", advertiserId)
+                            .log("Commission decision rejected: commission not found");
+                    return new ResourceNotFoundException("Commission not found");
+                });
 
         if (!commission.getAdvertiserId().equals(advertiserId)) {
-            log.warn("Commission {} decision rejected: advertiser {} is not owner", commissionId, advertiserId);
+            log.atWarn()
+                    .addKeyValue("event", "commission.decision_rejected")
+                    .addKeyValue("reason", "not_owner")
+                    .addKeyValue("commissionId", commissionId)
+                    .addKeyValue("advertiserId", advertiserId)
+                    .log("Commission decision rejected: advertiser is not owner");
             throw new AccessDeniedException("You do not own this commission");
         }
 
         if (request.decision() == CommissionDecision.REFUSER
                 && (request.motif() == null || request.motif().isBlank())) {
+            log.atWarn()
+                    .addKeyValue("event", "commission.decision_rejected")
+                    .addKeyValue("reason", "missing_motif")
+                    .addKeyValue("commissionId", commissionId)
+                    .addKeyValue("advertiserId", advertiserId)
+                    .log("Commission decision rejected: refusal motif is required");
             throw new InvalidRequestException("motif is required when refusing a commission");
         }
 
         if (!commission.isPending()) {
+            log.atWarn()
+                    .addKeyValue("event", "commission.decision_rejected")
+                    .addKeyValue("reason", "already_decided")
+                    .addKeyValue("commissionId", commissionId)
+                    .addKeyValue("advertiserId", advertiserId)
+                    .addKeyValue("currentStatus", commission.getStatus())
+                    .log("Commission decision rejected: already decided");
             throw new BusinessRuleException("Commission has already been decided");
         }
 
         if (request.decision() == CommissionDecision.VALIDER) {
             commission.validate();
-            log.info("Commission {} validated by advertiser {}", commissionId, advertiserId);
+            log.atInfo()
+                    .addKeyValue("event", "commission.decided")
+                    .addKeyValue("decision", "VALIDEE")
+                    .addKeyValue("commissionId", commissionId)
+                    .addKeyValue("campaignId", commission.getCampaignId())
+                    .addKeyValue("advertiserId", advertiserId)
+                    .addKeyValue("publisherId", commission.getPublisherId())
+                    .addKeyValue("amount", commission.getAmount())
+                    .log("Commission validated");
         } else {
             // Lock order (ADR-0001): ledger row first, then commission row
             budgetService.release(commission.getCampaignId(), commission.getAmount());
             commission.refuse(request.motif().trim());
-            log.info("Commission {} refused by advertiser {} (released {} MAD)",
-                    commissionId, advertiserId, commission.getAmount());
+            log.atInfo()
+                    .addKeyValue("event", "commission.decided")
+                    .addKeyValue("decision", "REFUSEE")
+                    .addKeyValue("commissionId", commissionId)
+                    .addKeyValue("campaignId", commission.getCampaignId())
+                    .addKeyValue("advertiserId", advertiserId)
+                    .addKeyValue("publisherId", commission.getPublisherId())
+                    .addKeyValue("amount", commission.getAmount())
+                    .log("Commission refused and budget released");
         }
 
         Commission saved = commissionRepository.save(commission);

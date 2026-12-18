@@ -56,7 +56,13 @@ public class ConversionService {
      */
     @Transactional
     public PostbackResult declare(Long advertiserId, PostbackRequest request) {
-        log.info("Advertiser {} declares a {} postback for order {}", advertiserId, request.type(), request.orderId());
+        log.atInfo()
+                .addKeyValue("event", "postback.received")
+                .addKeyValue("advertiserId", advertiserId)
+                .addKeyValue("clickId", request.clickId())
+                .addKeyValue("orderId", request.orderId())
+                .addKeyValue("type", request.type())
+                .log("Postback received");
 
         // R-12: a retry always gets the same answer, so this runs before every other check
         Optional<Conversion> existing = conversionRepository.findByAdvertiserIdAndOrderId(advertiserId, request.orderId());
@@ -67,14 +73,27 @@ public class ConversionService {
         // R-13
         Click click = clickRepository.findByClickId(request.clickId())
                 .orElseThrow(() -> {
-                    log.warn("Postback rejected: unknown click {}", request.clickId());
+                    log.atWarn()
+                            .addKeyValue("event", "postback.rejected")
+                            .addKeyValue("reason", "click_not_found")
+                            .addKeyValue("advertiserId", advertiserId)
+                            .addKeyValue("clickId", request.clickId())
+                            .addKeyValue("orderId", request.orderId())
+                            .log("Postback rejected: click not found");
                     return new ResourceNotFoundException("Click not found");
                 });
 
         // R-14: the click's owner comes from its campaign; the advertiser id always comes from the token
         CampaignDto campaign = offerApi.getCampaignById(click.getCampaignId());
         if (!campaign.advertiserId().equals(advertiserId)) {
-            log.warn("Postback rejected: advertiser {} does not own campaign {}", advertiserId, campaign.id());
+            log.atWarn()
+                    .addKeyValue("event", "postback.rejected")
+                    .addKeyValue("reason", "not_campaign_owner")
+                    .addKeyValue("advertiserId", advertiserId)
+                    .addKeyValue("campaignId", campaign.id())
+                    .addKeyValue("clickId", request.clickId())
+                    .addKeyValue("orderId", request.orderId())
+                    .log("Postback rejected: advertiser does not own campaign");
             throw new AccessDeniedException("This click does not belong to one of your campaigns");
         }
 
@@ -82,16 +101,32 @@ public class ConversionService {
         Duration attributionWindow = properties.attributionWindow();
         Instant now = clock.instant();
         if (click.getCreatedAt().plus(attributionWindow).isBefore(now)) {
-            log.warn("Postback rejected: click {} is older than {}", request.clickId(), attributionWindow);
+            log.atWarn()
+                    .addKeyValue("event", "postback.rejected")
+                    .addKeyValue("reason", "attribution_window_expired")
+                    .addKeyValue("advertiserId", advertiserId)
+                    .addKeyValue("campaignId", campaign.id())
+                    .addKeyValue("clickId", request.clickId())
+                    .addKeyValue("orderId", request.orderId())
+                    .addKeyValue("attributionWindow", attributionWindow)
+                    .log("Postback rejected: click outside attribution window");
             throw new BusinessRuleException("The click is older than " + formatWindow(attributionWindow));
         }
 
         // R-16
-        requireTypeMatchesModel(campaign.payoutModel(), request.type());
+        requireTypeMatchesModel(campaign, advertiserId, request);
 
         // R-17
         if (campaign.status() != CampaignStatus.ACTIVE) {
-            log.warn("Postback rejected: campaign {} is {}", campaign.id(), campaign.status());
+            log.atWarn()
+                    .addKeyValue("event", "postback.rejected")
+                    .addKeyValue("reason", "campaign_not_active")
+                    .addKeyValue("advertiserId", advertiserId)
+                    .addKeyValue("campaignId", campaign.id())
+                    .addKeyValue("campaignStatus", campaign.status())
+                    .addKeyValue("clickId", request.clickId())
+                    .addKeyValue("orderId", request.orderId())
+                    .log("Postback rejected: campaign is not ACTIVE");
             throw new BusinessRuleException("The campaign is not ACTIVE");
         }
 
@@ -99,6 +134,14 @@ public class ConversionService {
         BigDecimal amount = null;
         if (campaign.payoutModel() == PayoutModel.CPA_PERCENT) {
             if (request.amount() == null || request.amount().signum() <= 0) {
+                log.atWarn()
+                        .addKeyValue("event", "postback.rejected")
+                        .addKeyValue("reason", "invalid_amount")
+                        .addKeyValue("advertiserId", advertiserId)
+                        .addKeyValue("campaignId", campaign.id())
+                        .addKeyValue("clickId", request.clickId())
+                        .addKeyValue("orderId", request.orderId())
+                        .log("Postback rejected: invalid amount for CPA_PERCENT campaign");
                 throw new InvalidRequestException("amount is required and must be greater than 0 for a CPA_PERCENT campaign");
             }
             amount = request.amount();
@@ -111,19 +154,34 @@ public class ConversionService {
 
         if (inserted == 0) {
             // a concurrent identical postback won the race between our first check and the insert
-            log.info("Postback for order {} lost a race with an identical one: returning the existing conversion", request.orderId());
+            log.atInfo()
+                    .addKeyValue("event", "postback.duplicate")
+                    .addKeyValue("reason", "concurrent_duplicate")
+                    .addKeyValue("conversionId", conversion.getId())
+                    .addKeyValue("advertiserId", advertiserId)
+                    .addKeyValue("clickId", request.clickId())
+                    .addKeyValue("orderId", request.orderId())
+                    .log("Duplicate postback lost insert race: returning existing conversion");
             return new PostbackResult(responseFor(conversion), false);
         }
 
         BigDecimal commissionAmount = budgetService.calculateCommissionAmount(campaign, amount);
         if (!budgetService.tryReserve(campaign, commissionAmount)) {
-            log.warn("Postback rejected: insufficient budget for campaign {} (order {})", campaign.id(), request.orderId());
+            log.atWarn()
+                    .addKeyValue("event", "postback.rejected")
+                    .addKeyValue("reason", "insufficient_budget")
+                    .addKeyValue("advertiserId", advertiserId)
+                    .addKeyValue("campaignId", campaign.id())
+                    .addKeyValue("clickId", request.clickId())
+                    .addKeyValue("orderId", request.orderId())
+                    .addKeyValue("requiredAmount", commissionAmount)
+                    .log("Postback rejected: insufficient campaign budget");
             throw new BusinessRuleException("Insufficient campaign budget");
         }
 
         Participation participation = participationRepository.findById(click.getParticipationId())
                 .orElseThrow(() -> new IllegalStateException("Participation not found for click " + click.getId()));
-        commissionRepository.save(Commission.forConversion(
+        Commission savedCommission = commissionRepository.save(Commission.forConversion(
                 participation.getId(),
                 participation.getPublisherId(),
                 campaign.id(),
@@ -131,17 +189,58 @@ public class ConversionService {
                 conversion.getId(),
                 commissionAmount,
                 now));
+        Long commissionId = savedCommission != null ? savedCommission.getId() : null;
 
-        log.info("Conversion {} and commission {} MAD (EN_ATTENTE) created (order {}, campaign {})",
-                conversion.getId(), commissionAmount, request.orderId(), campaign.id());
+        log.atInfo()
+                .addKeyValue("event", "postback.accepted")
+                .addKeyValue("conversionId", conversion.getId())
+                .addKeyValue("commissionId", commissionId)
+                .addKeyValue("clickId", request.clickId())
+                .addKeyValue("orderId", request.orderId())
+                .addKeyValue("campaignId", campaign.id())
+                .addKeyValue("advertiserId", advertiserId)
+                .addKeyValue("publisherId", participation.getPublisherId())
+                .addKeyValue("type", request.type())
+                .addKeyValue("amount", commissionAmount)
+                .log("Postback accepted and conversion recorded");
+        log.atInfo()
+                .addKeyValue("event", "commission.created")
+                .addKeyValue("commissionId", commissionId)
+                .addKeyValue("conversionId", conversion.getId())
+                .addKeyValue("clickId", request.clickId())
+                .addKeyValue("campaignId", campaign.id())
+                .addKeyValue("advertiserId", advertiserId)
+                .addKeyValue("publisherId", participation.getPublisherId())
+                .addKeyValue("amount", commissionAmount)
+                .addKeyValue("status", "EN_ATTENTE")
+                .log("Commission created for conversion");
         return new PostbackResult(responseFor(conversion), true);
     }
 
     private PostbackResult duplicate(Conversion existing, PostbackRequest request) {
         ConversionResponse response = responseFor(existing);
         if (!response.clickId().equals(request.clickId()) || existing.getType() != request.type()) {
-            log.warn("Order {} resent with a different clickId or type: returning the original conversion {} (ADR-0003)",
-                    request.orderId(), existing.getId());
+            log.atWarn()
+                    .addKeyValue("event", "postback.duplicate")
+                    .addKeyValue("reason", "idempotent_payload_mismatch")
+                    .addKeyValue("conversionId", existing.getId())
+                    .addKeyValue("advertiserId", existing.getAdvertiserId())
+                    .addKeyValue("clickId", request.clickId())
+                    .addKeyValue("originalClickId", response.clickId())
+                    .addKeyValue("orderId", request.orderId())
+                    .addKeyValue("type", request.type())
+                    .addKeyValue("originalType", existing.getType())
+                    .log("Duplicate postback with different clickId or type: returning original conversion");
+        } else {
+            log.atInfo()
+                    .addKeyValue("event", "postback.duplicate")
+                    .addKeyValue("reason", "idempotent_replay")
+                    .addKeyValue("conversionId", existing.getId())
+                    .addKeyValue("advertiserId", existing.getAdvertiserId())
+                    .addKeyValue("clickId", response.clickId())
+                    .addKeyValue("orderId", request.orderId())
+                    .addKeyValue("type", existing.getType())
+                    .log("Duplicate postback ignored: returning existing conversion");
         }
         return new PostbackResult(response, false);
     }
@@ -161,19 +260,27 @@ public class ConversionService {
         return window.toString();
     }
 
-    private static void requireTypeMatchesModel(PayoutModel model, ConversionType type) {
-        switch (model) {
-            case CPC -> throw new BusinessRuleException("A CPC campaign does not accept postbacks");
-            case CPL -> {
-                if (type != ConversionType.SIGNUP) {
-                    throw new BusinessRuleException("A CPL campaign only accepts SIGNUP postbacks");
-                }
-            }
-            case CPA_FIXED, CPA_PERCENT -> {
-                if (type != ConversionType.SALE) {
-                    throw new BusinessRuleException("A " + model + " campaign only accepts SALE postbacks");
-                }
-            }
+    private void requireTypeMatchesModel(CampaignDto campaign, Long advertiserId, PostbackRequest request) {
+        PayoutModel model = campaign.payoutModel();
+        ConversionType type = request.type();
+        String rejectMessage = switch (model) {
+            case CPC -> "A CPC campaign does not accept postbacks";
+            case CPL -> type != ConversionType.SIGNUP ? "A CPL campaign only accepts SIGNUP postbacks" : null;
+            case CPA_FIXED, CPA_PERCENT -> type != ConversionType.SALE
+                    ? "A " + model + " campaign only accepts SALE postbacks" : null;
+        };
+        if (rejectMessage != null) {
+            log.atWarn()
+                    .addKeyValue("event", "postback.rejected")
+                    .addKeyValue("reason", "payout_model_mismatch")
+                    .addKeyValue("advertiserId", advertiserId)
+                    .addKeyValue("campaignId", campaign.id())
+                    .addKeyValue("clickId", request.clickId())
+                    .addKeyValue("orderId", request.orderId())
+                    .addKeyValue("payoutModel", model)
+                    .addKeyValue("type", type)
+                    .log("Postback rejected: conversion type incompatible with payout model");
+            throw new BusinessRuleException(rejectMessage);
         }
     }
 }

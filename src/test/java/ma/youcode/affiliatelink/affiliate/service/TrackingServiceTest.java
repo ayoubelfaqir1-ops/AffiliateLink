@@ -242,6 +242,19 @@ class TrackingServiceTest {
             assertThat(logs.list).isNotEmpty();
             assertThat(logs.list).noneMatch(e -> e.getFormattedMessage().contains("203.0.113.77"));
             assertThat(logs.list).noneMatch(e -> e.getFormattedMessage().contains("secret-code-xyz"));
+            assertThat(logs.list)
+                    .filteredOn(e -> e.getKeyValuePairs() != null)
+                    .flatExtracting(ILoggingEvent::getKeyValuePairs)
+                    .noneMatch(kv -> String.valueOf(kv.value).contains("203.0.113.77")
+                            || String.valueOf(kv.value).contains("secret-code-xyz"));
+            assertThat(logs.list)
+                    .filteredOn(e -> e.getKeyValuePairs() != null)
+                    .flatExtracting(ILoggingEvent::getKeyValuePairs)
+                    .anyMatch(kv -> "event".equals(kv.key) && "click.recorded".equals(kv.value));
+            assertThat(logs.list)
+                    .filteredOn(e -> e.getKeyValuePairs() != null)
+                    .flatExtracting(ILoggingEvent::getKeyValuePairs)
+                    .anyMatch(kv -> "event".equals(kv.key) && "click.rejected".equals(kv.value));
         } finally {
             root.detachAppender(logs);
             root.setLevel(previous);

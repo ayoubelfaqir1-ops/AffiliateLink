@@ -1,5 +1,8 @@
 package ma.youcode.affiliatelink.affiliate.service;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import ma.youcode.affiliatelink.affiliate.config.AffiliateProperties;
 import ma.youcode.affiliatelink.affiliate.dto.PostbackRequest;
 import ma.youcode.affiliatelink.affiliate.entity.Click;
@@ -26,6 +29,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -383,5 +387,45 @@ class ConversionServiceTest {
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessageContaining("7 days");
         assertNothingInserted();
+    }
+
+    @Test
+    @DisplayName("US2: postback lifecycle emits structured key-value events for accepted, duplicate, and rejected cases")
+    void logsStructuredEventsForPostbackLifecycle() {
+        Logger logger = (Logger) LoggerFactory.getLogger(ConversionService.class);
+        ListAppender<ILoggingEvent> logs = new ListAppender<>();
+        logs.start();
+        logger.addAppender(logs);
+        try {
+            // 1. Rejected (CPC campaign does not accept postbacks)
+            validClickOn(campaign(PayoutModel.CPC, CampaignStatus.ACTIVE, ADVERTISER_ID));
+            assertThatThrownBy(() -> service.declare(ADVERTISER_ID, request(ConversionType.SALE, null)))
+                    .isInstanceOf(BusinessRuleException.class);
+
+            // 2. Duplicate replay
+            Conversion existing = conversion(ConversionType.SALE, null);
+            when(conversionRepository.findByAdvertiserIdAndOrderId(ADVERTISER_ID, ORDER_ID))
+                    .thenReturn(Optional.of(existing));
+            when(clickRepository.findById(CLICK_DB_ID)).thenReturn(Optional.of(click(NOW.minus(Duration.ofHours(1)))));
+            service.declare(ADVERTISER_ID, request(ConversionType.SALE, null));
+
+            // 3. Accepted + commission created
+            validClickOn(campaign(PayoutModel.CPA_FIXED, CampaignStatus.ACTIVE, ADVERTISER_ID));
+            insertReturns(1, conversion(ConversionType.SALE, null));
+            service.declare(ADVERTISER_ID, request(ConversionType.SALE, null));
+
+            var pairs = logs.list.stream()
+                    .filter(e -> e.getKeyValuePairs() != null)
+                    .flatMap(e -> e.getKeyValuePairs().stream())
+                    .toList();
+
+            assertThat(pairs).anyMatch(kv -> "event".equals(kv.key) && "postback.received".equals(kv.value));
+            assertThat(pairs).anyMatch(kv -> "reason".equals(kv.key) && "payout_model_mismatch".equals(kv.value));
+            assertThat(pairs).anyMatch(kv -> "event".equals(kv.key) && "postback.duplicate".equals(kv.value));
+            assertThat(pairs).anyMatch(kv -> "event".equals(kv.key) && "postback.accepted".equals(kv.value));
+            assertThat(pairs).anyMatch(kv -> "event".equals(kv.key) && "commission.created".equals(kv.value));
+        } finally {
+            logger.detachAppender(logs);
+        }
     }
 }
