@@ -26,3 +26,5 @@ affiliate:
   postback:
     rate-limit:
       per-minute: ${AFFILIATE_POSTBACK_RATE_LIMIT_PER_MINUTE:60}
+
+logging.structured.format.console: ecs
