@@ -31,6 +31,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -191,5 +192,32 @@ class RoleAccessTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(SUSPEND_PROFILE_JSON))
                 .andExpect(status().isNoContent());
+    }
+
+    @Test
+    @DisplayName("GET /actuator/metrics without authentication - Should return 401")
+    void shouldReturn401OnActuatorMetricsUnauthenticated() throws Exception {
+        mockMvc.perform(get("/actuator/metrics"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("GET /actuator/metrics as PUBLISHER - Should return 403 Forbidden")
+    void shouldReturn403OnActuatorMetricsAsPublisher() throws Exception {
+        String token = tokenFor("pub@example.com", Role.PUBLISHER);
+
+        mockMvc.perform(get("/actuator/metrics")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("GET /actuator/info as ADVERTISER - Should return 403 Forbidden")
+    void shouldReturn403OnActuatorInfoAsAdvertiser() throws Exception {
+        String token = tokenFor("adv@example.com", Role.ADVERTISER);
+
+        mockMvc.perform(get("/actuator/info")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isForbidden());
     }
 }
