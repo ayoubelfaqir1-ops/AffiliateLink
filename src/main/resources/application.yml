@@ -28,3 +28,25 @@ affiliate:
       per-minute: ${AFFILIATE_POSTBACK_RATE_LIMIT_PER_MINUTE:60}
 
 logging.structured.format.console: ecs
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: when-authorized
+      roles: ADMIN
+  info:
+    env:
+      enabled: true
+
+info:
+  app:
+    name: AffiliateLink API
+    description: Modular affiliate marketing platform API
+    version: "@project.version@"
+    contact: admin@affiliatelink.local
+    developer: Ayoub El Faqir
