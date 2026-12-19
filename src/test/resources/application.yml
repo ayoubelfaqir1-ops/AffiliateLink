@@ -35,6 +35,13 @@ management:
   info:
     env:
       enabled: true
+  otlp:
+    metrics:
+      export:
+        enabled: false
+  tracing:
+    sampling:
+      probability: 0.0
 
 info:
   app:

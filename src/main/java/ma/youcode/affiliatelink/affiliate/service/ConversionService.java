@@ -1,6 +1,8 @@
 package ma.youcode.affiliatelink.affiliate.service;
 
 import io.micrometer.core.instrument.Timer;
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import ma.youcode.affiliatelink.affiliate.config.AffiliateProperties;
@@ -34,6 +36,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -54,6 +57,7 @@ public class ConversionService {
     private final OfferApi offerApi;
     private final AffiliateProperties properties;
     private final AffiliateMetrics metrics;
+    private final ObservationRegistry observationRegistry;
     private final Clock clock;
 
     /**
@@ -62,6 +66,14 @@ public class ConversionService {
      */
     @Transactional
     public PostbackResult declare(Long advertiserId, PostbackRequest request) {
+        Observation observation = Observation.createNotStarted("affiliate.postback.process", observationRegistry)
+                .lowCardinalityKeyValue("postback.type", request.type().name())
+                .highCardinalityKeyValue("order.id", request.orderId())
+                .highCardinalityKeyValue("click.id", request.clickId().toString());
+        return observation.observe(() -> processDeclare(advertiserId, request, observation));
+    }
+
+    private PostbackResult processDeclare(Long advertiserId, PostbackRequest request, Observation observation) {
         Timer.Sample timerSample = metrics.startPostbackTimer();
         PostbackResultat resultat = PostbackResultat.REFUSE;
         PostbackRaison raison = PostbackRaison.AUCUNE;
@@ -251,6 +263,8 @@ public class ConversionService {
                     .log("Commission created for conversion");
             return new PostbackResult(responseFor(conversion), true);
         } finally {
+            observation.lowCardinalityKeyValue("postback.resultat", resultat.name().toLowerCase(Locale.ROOT));
+            observation.lowCardinalityKeyValue("postback.raison", raison.name());
             metrics.recordPostback(timerSample, resultat, raison);
         }
     }

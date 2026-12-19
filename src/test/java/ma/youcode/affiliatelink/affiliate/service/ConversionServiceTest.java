@@ -4,6 +4,9 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationHandler;
+import io.micrometer.observation.ObservationRegistry;
 import ma.youcode.affiliatelink.affiliate.config.AffiliateProperties;
 import ma.youcode.affiliatelink.affiliate.dto.PostbackRequest;
 import ma.youcode.affiliatelink.affiliate.entity.Click;
@@ -85,7 +88,8 @@ class ConversionServiceTest {
         affiliateMetrics = new AffiliateMetrics(meterRegistry);
         service = new ConversionService(
                 conversionRepository, clickRepository, participationRepository,
-                commissionRepository, budgetService, offerApi, PROPERTIES, affiliateMetrics, Clock.fixed(NOW, ZoneOffset.UTC));
+                commissionRepository, budgetService, offerApi, PROPERTIES, affiliateMetrics,
+                ObservationRegistry.NOOP, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     // ---------- fixtures ----------
@@ -381,7 +385,8 @@ class ConversionServiceTest {
         );
         ConversionService customService = new ConversionService(
                 conversionRepository, clickRepository, participationRepository,
-                commissionRepository, budgetService, offerApi, customProps, affiliateMetrics, Clock.fixed(NOW, ZoneOffset.UTC));
+                commissionRepository, budgetService, offerApi, customProps, affiliateMetrics,
+                ObservationRegistry.NOOP, Clock.fixed(NOW, ZoneOffset.UTC));
 
         when(conversionRepository.findByAdvertiserIdAndOrderId(ADVERTISER_ID, ORDER_ID)).thenReturn(Optional.empty());
         when(clickRepository.findByClickId(CLICK_UUID))
@@ -442,5 +447,40 @@ class ConversionServiceTest {
         } finally {
             logger.detachAppender(logs);
         }
+    }
+
+    @Test
+    @DisplayName("US5: postback processing creates an Observation with order.id, click.id, and outcome tags")
+    void postbackCreatesObservationSpanWithExpectedKeys() {
+        java.util.List<Observation.Context> recorded = new java.util.ArrayList<>();
+        ObservationRegistry registry = ObservationRegistry.create();
+        registry.observationConfig().observationHandler(new ObservationHandler<>() {
+            @Override
+            public boolean supportsContext(Observation.Context context) {
+                return true;
+            }
+
+            @Override
+            public void onStop(Observation.Context context) {
+                recorded.add(context);
+            }
+        });
+
+        ConversionService observedService = new ConversionService(
+                conversionRepository, clickRepository, participationRepository,
+                commissionRepository, budgetService, offerApi, PROPERTIES, affiliateMetrics,
+                registry, Clock.fixed(NOW, ZoneOffset.UTC));
+
+        validClickOn(campaign(PayoutModel.CPA_FIXED, CampaignStatus.ACTIVE, ADVERTISER_ID));
+        insertReturns(1, conversion(ConversionType.SALE, null));
+
+        observedService.declare(ADVERTISER_ID, request(ConversionType.SALE, null));
+
+        assertThat(recorded).hasSize(1);
+        Observation.Context ctx = recorded.get(0);
+        assertThat(ctx.getName()).isEqualTo("affiliate.postback.process");
+        assertThat(ctx.getLowCardinalityKeyValue("postback.resultat").getValue()).isEqualTo("accepte");
+        assertThat(ctx.getHighCardinalityKeyValue("order.id").getValue()).isEqualTo(ORDER_ID);
+        assertThat(ctx.getHighCardinalityKeyValue("click.id").getValue()).isEqualTo(CLICK_UUID.toString());
     }
 }
