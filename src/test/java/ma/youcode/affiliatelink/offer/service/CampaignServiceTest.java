@@ -3,6 +3,7 @@ package ma.youcode.affiliatelink.offer.service;
 import ma.youcode.affiliatelink.common.enums.Niche;
 import ma.youcode.affiliatelink.common.exception.BusinessRuleException;
 import ma.youcode.affiliatelink.common.exception.ResourceNotFoundException;
+import ma.youcode.affiliatelink.common.metrics.AffiliateMetrics;
 import ma.youcode.affiliatelink.offer.dto.CampaignResponse;
 import ma.youcode.affiliatelink.offer.dto.UpdateCampaignStatusRequest;
 import ma.youcode.affiliatelink.offer.entity.Campaign;
@@ -48,6 +49,9 @@ class CampaignServiceTest {
 
     @Mock
     private ApplicationEventPublisher eventPublisher;
+
+    @Mock
+    private AffiliateMetrics metrics;
 
     @InjectMocks
     private CampaignService campaignService;
@@ -189,6 +193,7 @@ class CampaignServiceTest {
             campaignService.pauseOnBudgetExhausted(7L);
             assertThat(campaign.getStatus()).isEqualTo(CampaignStatus.PAUSED);
             verify(eventPublisher, times(1)).publishEvent(new CampagneMiseEnPause(7L));
+            verify(metrics, times(1)).recordCampaignPause(AffiliateMetrics.CampaignPauseCause.BUDGET_EPUISE);
 
             // Re-delivery is a no-op
             campaignService.pauseOnBudgetExhausted(7L);

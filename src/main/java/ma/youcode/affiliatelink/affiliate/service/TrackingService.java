@@ -10,6 +10,7 @@ import ma.youcode.affiliatelink.affiliate.repository.ClickRepository;
 import ma.youcode.affiliatelink.affiliate.repository.CommissionRepository;
 import ma.youcode.affiliatelink.affiliate.repository.ParticipationRepository;
 import ma.youcode.affiliatelink.common.exception.ResourceNotFoundException;
+import ma.youcode.affiliatelink.common.metrics.AffiliateMetrics;
 import ma.youcode.affiliatelink.offer.api.CampaignDto;
 import ma.youcode.affiliatelink.offer.api.CampaignStatus;
 import ma.youcode.affiliatelink.offer.api.OfferApi;
@@ -40,6 +41,7 @@ public class TrackingService {
     private final OfferApi offerApi;
     private final IpHashService ipHashService;
     private final AffiliateProperties properties;
+    private final AffiliateMetrics metrics;
     private final Clock clock;
 
     /**
@@ -113,6 +115,7 @@ public class TrackingService {
         boolean billable = !recentBillable;
         Click savedClick = clickRepository.save(new Click(
                 clickId, participation.getId(), campaign.id(), ipHash, billable, now));
+        metrics.recordClick(billable);
         log.atInfo()
                 .addKeyValue("event", "click.recorded")
                 .addKeyValue("clickId", clickId)
@@ -134,6 +137,7 @@ public class TrackingService {
                         commissionAmount,
                         now));
                 Long commissionId = savedCommission != null ? savedCommission.getId() : null;
+                metrics.recordCommission(AffiliateMetrics.CommissionModele.CPC);
                 log.atInfo()
                         .addKeyValue("event", "commission.created")
                         .addKeyValue("commissionId", commissionId)

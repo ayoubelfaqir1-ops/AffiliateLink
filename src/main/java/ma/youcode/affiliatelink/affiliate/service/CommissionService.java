@@ -12,6 +12,7 @@ import ma.youcode.affiliatelink.common.enums.Role;
 import ma.youcode.affiliatelink.common.exception.BusinessRuleException;
 import ma.youcode.affiliatelink.common.exception.InvalidRequestException;
 import ma.youcode.affiliatelink.common.exception.ResourceNotFoundException;
+import ma.youcode.affiliatelink.common.metrics.AffiliateMetrics;
 import ma.youcode.affiliatelink.common.security.AuthenticatedUser;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -30,6 +31,7 @@ public class CommissionService {
 
     private final CommissionRepository commissionRepository;
     private final BudgetService budgetService;
+    private final AffiliateMetrics metrics;
 
     /**
      * Transitions an EN_ATTENTE commission to VALIDEE or REFUSEE.
@@ -83,6 +85,7 @@ public class CommissionService {
 
         if (request.decision() == CommissionDecision.VALIDER) {
             commission.validate();
+            metrics.recordCommissionDecision(AffiliateMetrics.CommissionDecision.VALIDEE);
             log.atInfo()
                     .addKeyValue("event", "commission.decided")
                     .addKeyValue("decision", "VALIDEE")
@@ -96,6 +99,7 @@ public class CommissionService {
             // Lock order (ADR-0001): ledger row first, then commission row
             budgetService.release(commission.getCampaignId(), commission.getAmount());
             commission.refuse(request.motif().trim());
+            metrics.recordCommissionDecision(AffiliateMetrics.CommissionDecision.REFUSEE);
             log.atInfo()
                     .addKeyValue("event", "commission.decided")
                     .addKeyValue("decision", "REFUSEE")

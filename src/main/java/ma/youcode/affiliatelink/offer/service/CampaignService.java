@@ -3,6 +3,7 @@ package ma.youcode.affiliatelink.offer.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import ma.youcode.affiliatelink.common.exception.ResourceNotFoundException;
+import ma.youcode.affiliatelink.common.metrics.AffiliateMetrics;
 import ma.youcode.affiliatelink.offer.api.CampagneMiseEnPause;
 import ma.youcode.affiliatelink.offer.api.CampagneReactivee;
 import ma.youcode.affiliatelink.offer.api.CampagneTerminee;
@@ -29,6 +30,7 @@ public class CampaignService {
     private final CampaignRepository campaignRepository;
     private final CampaignMapper campaignMapper;
     private final ApplicationEventPublisher eventPublisher;
+    private final AffiliateMetrics metrics;
 
     public List<CampaignResponse> getCampaigns(CampaignStatus status) {
         log.debug("Fetching campaigns with status filter: {}", status);
@@ -102,6 +104,7 @@ public class CampaignService {
                     .log("Campaign paused because advertiser was suspended");
             campaign.pause();
             publishTransition(campaign, CampaignStatus.ACTIVE);
+            metrics.recordCampaignPause(AffiliateMetrics.CampaignPauseCause.ADVERTISER_SUSPENDU);
         });
     }
 
@@ -116,6 +119,7 @@ public class CampaignService {
                         .log("Campaign paused because budget was exhausted");
                 campaign.pause();
                 publishTransition(campaign, CampaignStatus.ACTIVE);
+                metrics.recordCampaignPause(AffiliateMetrics.CampaignPauseCause.BUDGET_EPUISE);
             }
         });
     }
