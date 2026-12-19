@@ -9,6 +9,7 @@ import ma.youcode.affiliatelink.affiliate.repository.CommissionRepository;
 import ma.youcode.affiliatelink.common.exception.BusinessRuleException;
 import ma.youcode.affiliatelink.common.exception.InvalidRequestException;
 import ma.youcode.affiliatelink.common.exception.ResourceNotFoundException;
+import ma.youcode.affiliatelink.common.metrics.AffiliateMetrics;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -42,6 +43,9 @@ class CommissionServiceTest {
     @Mock
     private BudgetService budgetService;
 
+    @Mock
+    private AffiliateMetrics metrics;
+
     @InjectMocks
     private CommissionService commissionService;
 
@@ -67,6 +71,7 @@ class CommissionServiceTest {
         assertThat(response.status()).isEqualTo(CommissionStatus.VALIDEE);
         assertThat(response.motif()).isNull();
         verifyNoInteractions(budgetService);
+        verify(metrics).recordCommissionDecision(AffiliateMetrics.CommissionDecision.VALIDEE);
     }
 
     @Test
@@ -82,6 +87,7 @@ class CommissionServiceTest {
         assertThat(response.status()).isEqualTo(CommissionStatus.REFUSEE);
         assertThat(response.motif()).isEqualTo("commande annulée");
         verify(budgetService).release(CAMPAIGN_ID, new BigDecimal("50.00"));
+        verify(metrics).recordCommissionDecision(AffiliateMetrics.CommissionDecision.REFUSEE);
     }
 
     @Test

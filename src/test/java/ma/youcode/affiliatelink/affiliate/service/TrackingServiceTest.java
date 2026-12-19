@@ -1,5 +1,6 @@
 package ma.youcode.affiliatelink.affiliate.service;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import ma.youcode.affiliatelink.affiliate.config.AffiliateProperties;
 import ma.youcode.affiliatelink.affiliate.entity.Click;
 import ma.youcode.affiliatelink.affiliate.entity.Commission;
@@ -9,6 +10,7 @@ import ma.youcode.affiliatelink.affiliate.repository.ClickRepository;
 import ma.youcode.affiliatelink.affiliate.repository.CommissionRepository;
 import ma.youcode.affiliatelink.affiliate.repository.ParticipationRepository;
 import ma.youcode.affiliatelink.common.exception.ResourceNotFoundException;
+import ma.youcode.affiliatelink.common.metrics.AffiliateMetrics;
 import ma.youcode.affiliatelink.offer.api.CampaignDto;
 import ma.youcode.affiliatelink.offer.api.CampaignStatus;
 import ma.youcode.affiliatelink.offer.api.OfferApi;
@@ -73,14 +75,18 @@ class TrackingServiceTest {
     @Mock
     private BudgetService budgetService;
 
+    private SimpleMeterRegistry meterRegistry;
+    private AffiliateMetrics affiliateMetrics;
     private TrackingService trackingService;
 
     @BeforeEach
     void setUp() {
         Clock fixedClock = Clock.fixed(NOW, ZoneOffset.UTC);
+        meterRegistry = new SimpleMeterRegistry();
+        affiliateMetrics = new AffiliateMetrics(meterRegistry);
         trackingService = new TrackingService(
                 participationRepository, clickRepository, commissionRepository, budgetService,
-                offerApi, ipHashService, PROPERTIES, fixedClock
+                offerApi, ipHashService, PROPERTIES, affiliateMetrics, fixedClock
         );
     }
 
@@ -119,6 +125,8 @@ class TrackingServiceTest {
         assertThat(redirect.toString())
                 .startsWith("https://brand.example.com/product?aff_click_id=")
                 .endsWith(saved.getClickId().toString());
+        assertThat(meterRegistry.get("affiliate.clics").tag("facturable", "true").counter().count())
+                .isEqualTo(1.0);
     }
 
     @Test
@@ -404,7 +412,7 @@ class TrackingServiceTest {
         );
         TrackingService customService = new TrackingService(
                 participationRepository, clickRepository, commissionRepository, budgetService,
-                offerApi, ipHashService, customProps, Clock.fixed(NOW, ZoneOffset.UTC)
+                offerApi, ipHashService, customProps, affiliateMetrics, Clock.fixed(NOW, ZoneOffset.UTC)
         );
         Participation participation = activeParticipation();
         when(participationRepository.findByCode("abc1234567")).thenReturn(Optional.of(participation));

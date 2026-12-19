@@ -99,7 +99,20 @@ class ActuatorIntegrationTest extends AbstractPostgresContainerTest {
         mockMvc.perform(get("/actuator/metrics")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.names").isArray());
+                .andExpect(jsonPath("$.names").isArray())
+                .andExpect(jsonPath("$.names", org.hamcrest.Matchers.hasItems(
+                        "affiliate.clics",
+                        "affiliate.postbacks",
+                        "affiliate.postbacks.limites",
+                        "affiliate.commissions",
+                        "affiliate.commissions.decisions",
+                        "affiliate.campagnes.pauses"
+                )));
+
+        mockMvc.perform(get("/actuator/metrics/affiliate.postbacks")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("affiliate.postbacks"));
 
         var infoResult = mockMvc.perform(get("/actuator/info")
                         .header("Authorization", "Bearer " + token))

@@ -3,6 +3,7 @@ package ma.youcode.affiliatelink.affiliate.service;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import ma.youcode.affiliatelink.affiliate.config.AffiliateProperties;
 import ma.youcode.affiliatelink.affiliate.dto.PostbackRequest;
 import ma.youcode.affiliatelink.affiliate.entity.Click;
@@ -18,6 +19,7 @@ import ma.youcode.affiliatelink.affiliate.repository.ParticipationRepository;
 import ma.youcode.affiliatelink.common.exception.BusinessRuleException;
 import ma.youcode.affiliatelink.common.exception.InvalidRequestException;
 import ma.youcode.affiliatelink.common.exception.ResourceNotFoundException;
+import ma.youcode.affiliatelink.common.metrics.AffiliateMetrics;
 import ma.youcode.affiliatelink.offer.api.CampaignDto;
 import ma.youcode.affiliatelink.offer.api.CampaignStatus;
 import ma.youcode.affiliatelink.offer.api.OfferApi;
@@ -73,13 +75,17 @@ class ConversionServiceTest {
     @Mock private BudgetService budgetService;
     @Mock private OfferApi offerApi;
 
+    private SimpleMeterRegistry meterRegistry;
+    private AffiliateMetrics affiliateMetrics;
     private ConversionService service;
 
     @BeforeEach
     void setUp() {
+        meterRegistry = new SimpleMeterRegistry();
+        affiliateMetrics = new AffiliateMetrics(meterRegistry);
         service = new ConversionService(
                 conversionRepository, clickRepository, participationRepository,
-                commissionRepository, budgetService, offerApi, PROPERTIES, Clock.fixed(NOW, ZoneOffset.UTC));
+                commissionRepository, budgetService, offerApi, PROPERTIES, affiliateMetrics, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     // ---------- fixtures ----------
@@ -375,7 +381,7 @@ class ConversionServiceTest {
         );
         ConversionService customService = new ConversionService(
                 conversionRepository, clickRepository, participationRepository,
-                commissionRepository, budgetService, offerApi, customProps, Clock.fixed(NOW, ZoneOffset.UTC));
+                commissionRepository, budgetService, offerApi, customProps, affiliateMetrics, Clock.fixed(NOW, ZoneOffset.UTC));
 
         when(conversionRepository.findByAdvertiserIdAndOrderId(ADVERTISER_ID, ORDER_ID)).thenReturn(Optional.empty());
         when(clickRepository.findByClickId(CLICK_UUID))
@@ -424,6 +430,15 @@ class ConversionServiceTest {
             assertThat(pairs).anyMatch(kv -> "event".equals(kv.key) && "postback.duplicate".equals(kv.value));
             assertThat(pairs).anyMatch(kv -> "event".equals(kv.key) && "postback.accepted".equals(kv.value));
             assertThat(pairs).anyMatch(kv -> "event".equals(kv.key) && "commission.created".equals(kv.value));
+
+            assertThat(meterRegistry.get("affiliate.postbacks")
+                    .tag("resultat", "refuse").tag("raison", "TYPE_INCOMPATIBLE").timer().count()).isEqualTo(1L);
+            assertThat(meterRegistry.get("affiliate.postbacks")
+                    .tag("resultat", "doublon").tag("raison", "AUCUNE").timer().count()).isEqualTo(1L);
+            assertThat(meterRegistry.get("affiliate.postbacks")
+                    .tag("resultat", "accepte").tag("raison", "AUCUNE").timer().count()).isEqualTo(1L);
+            assertThat(meterRegistry.get("affiliate.commissions")
+                    .tag("modele", "CPA").counter().count()).isEqualTo(1.0);
         } finally {
             logger.detachAppender(logs);
         }
