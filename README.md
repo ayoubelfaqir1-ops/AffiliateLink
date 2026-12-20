@@ -3,7 +3,7 @@
 > A Spring Modulith REST API for managing affiliate advertisers, publishers, offers, and campaigns with stateless JWT authentication, refresh-token rotation, and role-based access control.
 
 ![Java](https://img.shields.io/badge/Java-17-orange?logo=openjdk)
-![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.1.1-6DB33F?logo=springboot)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.1.2-6DB33F?logo=springboot)
 ![Spring Modulith](https://img.shields.io/badge/Spring%20Modulith-2.1.1-6DB33F?logo=spring)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16%2B-336791?logo=postgresql)
 
@@ -27,13 +27,14 @@ AffiliateLink connects **Advertisers** (brands publishing affiliate offers and p
 | Layer | Technology & Version |
 | :--- | :--- |
 | **Language & Runtime** | Java 17 |
-| **Framework** | Spring Boot `4.1.1` (`spring-boot-starter-webmvc`, `validation`, `actuator`) |
+| **Framework** | Spring Boot `4.1.2` (`spring-boot-starter-webmvc`, `validation`, `actuator`, `opentelemetry`) |
 | **Modularity & Events** | Spring Modulith `2.1.1` (`spring-modulith-starter-jpa`, `insight`) |
 | **Security & Auth** | Spring Security, `jjwt` `0.12.6` (HS256), `BCryptPasswordEncoder` |
 | **Persistence & Migrations** | Spring Data JPA / Hibernate (`ddl-auto: validate`), PostgreSQL, Flyway |
 | **Mapping & Boilerplate** | MapStruct `1.6.3`, Lombok (`lombok-mapstruct-binding` `0.2.0`) |
+| **Observability** | ECS JSON Logs, Micrometer (`AffiliateMetrics`), OpenTelemetry OTLP, `grafana/otel-lgtm` |
 | **Testing & Quality** | JUnit 5, Spring Boot Test Slices, Testcontainers `1.21.4` (PostgreSQL), JaCoCo, SonarQube |
-| **Local Infra & API Tools** | Docker Compose (`postgres:latest`), Postman (`postman/affiliateLink.postman_collection.json`) |
+| **Local Infra & API Tools** | Docker Compose (`postgres`, `otel-lgtm`), Postman (`postman/affiliateLink.postman_collection.json`) |
 
 ---
 
@@ -102,36 +103,69 @@ flowchart LR
 
 ## Quick Start
 
-### 1. Configure Environment Variables
-Create a `.env` file in the project root from the template (imported automatically by `application.yaml` via `optional:file:.env[.properties]`; every key is described in [docs/operations.md](docs/operations.md)):
+### 1. Required Environment Variables
+
+Create a `.env` file for local **`dev`** (imported only by `application-dev.yml`; full reference in [`.env.example`](.env.example) and [docs/operations.md](docs/operations.md)):
 
 ```bash
 cp .env.example .env
 ```
 
-```dotenv
-DATABASE_NAME=affiliatelink
-DATABASE_USER=postgres
-DATABASE_PASSWORD=postgres
-JWT_SECRET=replace-with-a-random-secret-at-least-32-characters-long
-```
+| Variable | `dev` | `prod` | Purpose |
+|---|---|---|---|
+| `DATABASE_NAME`, `DATABASE_USER`, `DATABASE_PASSWORD` | Required | — | Used by `compose.yaml` local PostgreSQL |
+| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | — | **Required** | Production PostgreSQL connection (no defaults; startup fails if missing) |
+| `JWT_SECRET` | **Required** | **Required** | HS256 signing key (≥ 32 chars; startup fails if missing or too short) |
+| `AFFILIATE_IP_HASH_SECRET` | **Required** | **Required** | HMAC-SHA256 key for visitor IP hashing (startup fails if missing) |
+| `AFFILIATE_PUBLIC_BASE_URL` | Default `http://localhost:8081` | **Required** | Public base URL for generated `/r/{code}` affiliate links |
+| `AFFILIATE_ATTRIBUTION_WINDOW` | Default `30d` | Default `30d` | Max click age accepted by postbacks |
+| `AFFILIATE_CLICK_DEDUP_WINDOW` | Default `10m` | Default `10m` | Cooldown between billable clicks per visitor/link |
+| `AFFILIATE_POSTBACK_RATE_LIMIT_PER_MINUTE` | Default `60` | Default `60` | Per-advertiser postback limit per minute |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | Default `http://localhost:4318` | Optional override | Base URL for OTLP traces, logs, and metrics |
 
-### 2. Start PostgreSQL & Run the Application
-Spring Boot Docker Compose (`compose.yaml`) starts PostgreSQL on port `5436`, and Flyway applies migrations `V1`–`V6` automatically (including seeding `admin@affiliatelink.local` / `Admin123!` in `V6`):
+---
+
+### 2. Run Each Profile (Single JAR)
+
+Build the single JAR once:
 
 ```bash
-./mvnw spring-boot:run
+./mvnw clean package -DskipTests
 ```
 
-On Windows PowerShell:
-```powershell
-.\mvnw.cmd spring-boot:run
-```
+- **`dev` profile (default):** Imports `.env`, starts `postgres` + `grafana/otel-lgtm` via `compose.yaml`, and applies Flyway migrations `V1`–`V7` (seeded admin: `admin@affiliatelink.local` / `Admin123!`):
+  ```bash
+  ./mvnw spring-boot:run
+  # or on Windows PowerShell:
+  .\mvnw.cmd spring-boot:run
+  # or from the JAR:
+  java -jar target/affiliateLink-0.0.1-SNAPSHOT.jar
+  ```
 
-### 3. Local Endpoints & Postman
+- **`test` profile:** Disables Docker Compose and enables `DEBUG` application logs (supply DB + secrets via env vars or run Maven tests which use `src/test/resources/application.yml`):
+  ```bash
+  java -jar target/affiliateLink-0.0.1-SNAPSHOT.jar --spring.profiles.active=test
+  ```
+
+- **`prod` profile:** Disables `.env` import and Docker Compose, enables graceful shutdown, and **refuses to start** if `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `AFFILIATE_PUBLIC_BASE_URL`, or `AFFILIATE_IP_HASH_SECRET` is missing:
+  ```bash
+  SPRING_PROFILES_ACTIVE=prod java -jar target/affiliateLink-0.0.1-SNAPSHOT.jar
+  ```
+
+---
+
+### 3. Local Endpoints, Actuator & Grafana
+
 - **Base URL:** `http://localhost:8081`
-- **Actuator Health:** `http://localhost:8081/actuator/health`
-- **Postman Collection:** Import [affiliateLink.postman_collection.json](postman/affiliateLink.postman_collection.json) (includes pre-request scripts, token auto-capture on `/api/auth/login` and `/api/auth/refresh`, and role/error assertions).
+- **Public Health Probes (no token):** `/actuator/health`, `/actuator/health/liveness`, `/actuator/health/readiness`
+- **Admin Actuator Endpoints (`ROLE_ADMIN` JWT required):** `/actuator/info`, `/actuator/metrics`, and full `/actuator/health` details
+- **Postman Collection:** Import [affiliateLink.postman_collection.json](postman/affiliateLink.postman_collection.json) (auto-captures JWTs on `/api/auth/login` and `/api/auth/refresh`).
+
+#### Open Grafana (`grafana/otel-lgtm`)
+1. With the `dev` profile running (`compose.yaml` starts `otel-lgtm` on ports `3000` / `4318`), open **http://localhost:3000**.
+2. Sign in with **`admin` / `admin`**.
+3. **Business Dashboard:** Open **Dashboards → AffiliateLink → AffiliateLink — Business Observability** (auto-loaded from [affiliatelink-dashboard.json](observability/grafana/dashboards/affiliatelink-dashboard.json); you can also import that JSON manually in **Dashboards → Import**).
+4. **Trace-to-Logs (Tempo → Loki):** Go to **Explore → Tempo**, filter by `Service Name = affiliateLink`, open a `POST /api/v1/postbacks` trace (`affiliate.postback.process`), and click **Logs for this span** to jump straight to the matching **Loki** logs via `traceId`.
 
 ---
 
@@ -153,6 +187,7 @@ On Windows PowerShell:
 ## Testing & Quality
 
 - **Architecture Verification:** `ModularityTest` (`ApplicationModules.of(AffiliateLinkApplication.class).verify()`)
+- **Production & Observability Suite:** `ExternalizedConfigTest` (prod secret enforcement & `@Validated` rules), `AffiliateMetricsTest` (`SimpleMeterRegistry` + `p95` histograms), `ActuatorIntegrationTest` (probes + `/actuator` RBAC)
 - **Security & Auth Suite:** `JwtServiceTest`, `JwtAuthenticationFilterTest`, `AuthServiceTest`, `AuthControllerTest` (`@WebMvcTest`), `RoleAccessTest`
 - **Module Unit, Slice & Integration Tests:** `OfferIntegrationTest`, `ProfileIntegrationTest`, `ProfileModuleVerificationTest` (PostgreSQL via Testcontainers `1.21.4`)
 

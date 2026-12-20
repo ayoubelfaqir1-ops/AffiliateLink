@@ -43,6 +43,11 @@ management:
     sampling:
       probability: 0.0
 
+logging:
+  structured:
+    format:
+      console: ecs
+
 info:
   app:
     name: AffiliateLink API

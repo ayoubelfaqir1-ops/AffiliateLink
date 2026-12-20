@@ -1,13 +1,28 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <configuration>
-    <include resource="org/springframework/boot/logging/logback/base.xml"/>
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+    <property name="CONSOLE_LOG_STRUCTURED_FORMAT" value="${CONSOLE_LOG_STRUCTURED_FORMAT:-ecs}"/>
+    <include resource="org/springframework/boot/logging/logback/structured-console-appender.xml"/>
 
     <appender name="OTEL" class="io.opentelemetry.instrumentation.logback.appender.v1_0.OpenTelemetryAppender">
         <captureKeyValuePairAttributes>true</captureKeyValuePairAttributes>
         <captureMdcAttributes>*</captureMdcAttributes>
     </appender>
 
-    <root level="INFO">
-        <appender-ref ref="OTEL"/>
-    </root>
+    <springProfile name="dev">
+        <property name="LOG_FILE" value="${LOG_FILE:-logs/affiliatelink.log}"/>
+        <include resource="org/springframework/boot/logging/logback/file-appender.xml"/>
+        <root level="INFO">
+            <appender-ref ref="CONSOLE"/>
+            <appender-ref ref="FILE"/>
+            <appender-ref ref="OTEL"/>
+        </root>
+    </springProfile>
+
+    <springProfile name="!dev">
+        <root level="INFO">
+            <appender-ref ref="CONSOLE"/>
+            <appender-ref ref="OTEL"/>
+        </root>
+    </springProfile>
 </configuration>

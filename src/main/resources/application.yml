@@ -45,6 +45,10 @@ management:
   tracing:
     sampling:
       probability: ${OTEL_TRACING_SAMPLING_PROBABILITY:1.0}
+  metrics:
+    distribution:
+      percentiles-histogram:
+        affiliate.postbacks: true
   otlp:
     metrics:
       export:
