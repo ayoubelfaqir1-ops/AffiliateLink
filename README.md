@@ -15,10 +15,11 @@
 AffiliateLink connects **Advertisers** (brands publishing affiliate offers and payout campaigns) with **Publishers** (content creators promoting offers across niches such as `TECH`, `GAMING`, `BEAUTY`, `TRAVEL`, `LIFESTYLE`, `FOOD`, and `SPORT`), under **Admin** governance. Advertisers manage offers and campaign budgets/payout models (`CPC`, `CPL`, `CPA_FIXED`, `CPA_PERCENT`), while admins control profile activation and suspension.
 
 ### Technical Architecture
-- **Modular Monolith (`Spring Modulith 2.1.1`):** Enforces strict package boundaries (`common`, `profile`, `offer`, `security`) verified automatically by `ModularityTest`. Cross-module calls go exclusively through `*.api` interfaces or domain events (`AdvertiserSuspended`).
+- **Modular Monolith (`Spring Modulith 2.1.1`):** Enforces strict package boundaries across 5 modules (`common`, `profile`, `offer`, `security`, `affiliate`) verified automatically by `ModularityTest`. Cross-module calls go exclusively through `*.api` interfaces or Transactional Outbox events (`AdvertiserSuspended`, `BudgetEpuise`, `CampagneMiseEnPause`).
 - **Stateless Security + Stateful Sessions:** Short-lived HMAC-SHA256 JWT access tokens (`15 min`) paired with PostgreSQL-backed, revocable refresh tokens (`7 days`) featuring rotation and replay/theft detection.
-- **Database-First Schema (`Flyway` + `ddl-auto: validate`):** Versioned SQL migrations (`V1`–`V6`) with Hibernate validation at startup.
+- **Database-First Schema (`Flyway` + `ddl-auto: validate`):** Versioned SQL migrations (`V1`–`V7`) with Hibernate validation at startup.
 - **RFC 7807 Error Contract:** Both `GlobalExceptionHandler` (MVC layer) and `SecurityConfig` (filter-chain `401`/`403`) return `application/problem+json` `ProblemDetail` payloads.
+- **Production Readiness & Observability:** `@Validated` `dev`/`test`/`prod` profiles on a single JAR with fail-fast secret checks, JWT-secured Actuator probes, PII-free ECS JSON logs, Micrometer business metrics (`p95` histograms), and OpenTelemetry OTLP export to Grafana LGTM (`Tempo`, `Loki`, `Mimir`).
 
 ---
 
@@ -41,50 +42,21 @@ AffiliateLink connects **Advertisers** (brands publishing affiliate offers and p
 ## High-Level System Architecture
 
 ```mermaid
-flowchart LR
-    Client["HTTP Client (Postman / Frontend)"] -->|"REST JSON + Bearer JWT"| SecChain
+flowchart TB
+    Client["HTTP Client (Postman / Frontend)"] -->|"REST JSON + Bearer JWT"| Security["security · JWT Filter & /api/auth/*"]
+    Security --> Core
 
-    subgraph SecurityModule["security module"]
-        SecChain["SecurityConfig (FilterChain + 401/403)"]
-        JwtFilter["JwtAuthenticationFilter (OncePerRequestFilter)"]
-        AuthCtrl["AuthController (/api/auth/*)"]
-        AuthSvc["AuthService + JwtService"]
-        SecChain --> JwtFilter --> AuthCtrl --> AuthSvc
+    subgraph Core["Spring Modulith Modules (sharing common)"]
+        direction TB
+        Profile["profile · Users, Roles & Admin Moderation"]
+        Offer["offer · Offers, Campaigns & Budgets"]
+        Affiliate["affiliate · Clicks (/r/code), Postbacks & Commissions"]
+        Profile <-->|"*.api & Outbox Events"| Offer
+        Offer <-->|"*.api & Outbox Events"| Affiliate
     end
 
-    subgraph ProfileModule["profile module"]
-        ProfApi["profile.api (ProfileAuthApi, ProfileRegistrationApi, AdvertiserApi, PublisherApi)"]
-        ProfCtrl["ProfileController (/api/admin/profiles), AdvertiserController, PublisherController"]
-        ProfSvc["ProfileAdminService, AdvertiserService, PublisherService"]
-        ProfCtrl --> ProfSvc
-        ProfSvc --> ProfApi
-    end
-
-    subgraph OfferModule["offer module"]
-        OfferCtrl["OffreController (/api/offres), CampaignController (/api/campaigns)"]
-        OfferSvc["OffreService (Ownership + Specs), CampaignService"]
-        OfferListener["AdvertiserSuspendedListener"]
-        OfferCtrl --> OfferSvc
-    end
-
-    subgraph CommonModule["common module (open)"]
-        Common["AuthenticatedUser, Role, Niche, GlobalExceptionHandler"]
-    end
-
-    DB[("PostgreSQL (Flyway V1-V6)")]
-
-    JwtFilter -->|"loads UserDetails"| ProfApi
-    AuthSvc -->|"registers & authenticates"| ProfApi
-    OfferSvc -->|"verifies advertiser status"| ProfApi
-    ProfSvc -.->|"publishes AdvertiserSuspended"| OfferListener
-
-    SecurityModule --> CommonModule
-    ProfileModule --> CommonModule
-    OfferModule --> CommonModule
-
-    AuthSvc --> DB
-    ProfSvc --> DB
-    OfferSvc --> DB
+    Core -->|"JDBC / JPA + Flyway V1-V7"| DB[("PostgreSQL")]
+    Core -.->|"OTLP (Traces · Logs · Metrics)"| Grafana["Grafana LGTM (Tempo · Loki · Mimir)"]
 ```
 
 ---
@@ -93,11 +65,11 @@ flowchart LR
 
 | Module | Base Path | Allowed Dependencies | Responsibilities |
 | :--- | :--- | :--- | :--- |
-| **`common`** | [`common`](src/main/java/ma/youcode/affiliatelink/common) | *(open)* | Shared enums (`Role`, `Niche`), `AuthenticatedUser`, custom exceptions, `GlobalExceptionHandler` (`ProblemDetail`) |
-| **`profile`** | [`profile`](src/main/java/ma/youcode/affiliatelink/profile) | `common` | `Profile` (`JOINED` inheritance: `Advertiser`, `Publisher`, `Admin`), admin status transitions, `AdvertiserSuspended` event, `profile.api` |
-| **`offer`** | [`offer`](src/main/java/ma/youcode/affiliatelink/offer) | `common`, `profile :: api` | `Offre`, `Campaign`, `Tag`, dynamic `Specification` search, offer ownership enforcement, `AdvertiserSuspendedListener` |
-| **`security`** | [`security`](src/main/java/ma/youcode/affiliatelink/security) | `profile::api`, `common` | `SecurityConfig`, `JwtAuthenticationFilter`, `JwtService`, `RefreshToken`, `/api/auth/{register/*, login, refresh, logout}` |
-| **`affiliate`** *(in progress)* | `affiliate` | `common`, `profile :: api`, `offer :: api` | Participations & links, click tracking, postbacks, commissions, budget ledger — see [spec](docs/spec.md) |
+| **`common`** | [`common`](src/main/java/ma/youcode/affiliatelink/common) | *(open)* | Shared enums, `ProblemDetail` errors, business metrics, OTLP logging, and startup secret validation (e.g., [`AffiliateMetrics.java`](src/main/java/ma/youcode/affiliatelink/common/metrics/AffiliateMetrics.java)) |
+| **`profile`** | [`profile`](src/main/java/ma/youcode/affiliatelink/profile) | `common` | Advertiser, publisher, and admin profiles, moderation, and `AdvertiserSuspended` events (e.g., [`ProfileAdminService.java`](src/main/java/ma/youcode/affiliatelink/profile/service/ProfileAdminService.java)) |
+| **`offer`** | [`offer`](src/main/java/ma/youcode/affiliatelink/offer) | `common`, `profile :: api` | Offers, campaigns, tags, dynamic search, ownership checks, and expiration scheduling (e.g., [`OffreService.java`](src/main/java/ma/youcode/affiliatelink/offer/service/OffreService.java)) |
+| **`security`** | [`security`](src/main/java/ma/youcode/affiliatelink/security) | `profile::api`, `common` | Stateless JWT auth, refresh-token rotation, and API + Actuator RBAC (e.g., [`SecurityConfig.java`](src/main/java/ma/youcode/affiliatelink/security/SecurityConfig.java)) |
+| **`affiliate`** | [`affiliate`](src/main/java/ma/youcode/affiliatelink/affiliate) | `common`, `profile :: api`, `offer :: api` | Click tracking (`/r/{code}`), idempotent postbacks, budget ledger locks, and commissions (e.g., [`ConversionService.java`](src/main/java/ma/youcode/affiliatelink/affiliate/service/ConversionService.java)) |
 
 ---
 
@@ -169,36 +141,43 @@ Build the single JAR once:
 
 ---
 
+## Why This Stack & Design
+
+- **Spring Modulith over a classic monolith or microservices:** A classic monolith drifts into spaghetti imports; microservices add network latency and ops overhead too early. Spring Modulith enforces strict module boundaries (`ModularityTest`) and Transactional Outbox events inside one deployable JAR—leaving clean seams if a module ever needs extracting.
+- **PostgreSQL + Flyway (`ddl-auto: validate`) over MySQL / `ddl-auto: update`:** PostgreSQL gives native `INSERT ... ON CONFLICT DO NOTHING` (for race-free idempotent postbacks) and reliable `SELECT ... FOR UPDATE` row locks, while Flyway + `validate` catches schema drift before startup instead of silently mutating production tables.
+- **Pessimistic (`FOR UPDATE`) on budgets vs. Optimistic (`@Version`) on commissions ([ADR-0001](docs/decisions/0001-budget-ledger-pessimistic-lock.md)):** Many concurrent postbacks target the same campaign budget, where optimistic locking would cause retry failures; `PESSIMISTIC_WRITE` queues them cleanly, while rare commission decisions use lightweight `@Version`.
+- **Bounded-enum metrics + `p95` over raw IDs + averages:** Unique IDs (`orderId`, `clickId`) stay in PII-free ECS logs and Tempo trace spans (`Observation`), while `AffiliateMetrics` uses fixed enums (bounded RAM) and `p95` histograms so slow lock queues aren't hidden by averages.
+
+---
+
 ## Hardest Engineering Challenges & Solutions
 
 ### 1. Stateless Access + Replay-Safe Refresh Rotation Without Breaking Modulith Boundaries
-- **Challenge:** Keep `accessToken` verification stateless (`OncePerRequestFilter`) while supporting immediate session revocation on logout/suspension, detecting stolen refresh-token replays, and ensuring `security` never touches `profile` JPA internals.
-- **Solution:**
-  - `profile.api` exposes `ProfileAuthApi` (`ProfileAuthDto`) and `ProfileRegistrationApi`, keeping cross-module coupling strictly one-way (`security -> profile::api`).
-  - `AuthService.refresh(...)` ([`AuthService.java`](src/main/java/ma/youcode/affiliatelink/security/service/AuthService.java#L92-L116)) rotates refresh tokens and uses `@Transactional(noRollbackFor = AuthenticationException.class)` so that when a revoked token is replayed, `revokeAllActiveByProfileId(...)` commits to PostgreSQL even though `GlobalExceptionHandler` returns `401`.
-  - `JwtAuthenticationFilter` ([`JwtAuthenticationFilter.java`](src/main/java/ma/youcode/affiliatelink/security/JwtAuthenticationFilter.java)) runs before `UsernamePasswordAuthenticationFilter`, catches upstream `JwtException`s (which sit above `ExceptionTranslationFilter`), and is disabled from Tomcat's root filter chain via `FilterRegistrationBean.setEnabled(false)` in [`SecurityConfig.java`](src/main/java/ma/youcode/affiliatelink/security/SecurityConfig.java#L86-L91).
+- **Challenge:** Keep `accessToken` checks stateless while supporting immediate logout revocation, stolen refresh-token replay detection, and zero JPA coupling between `security` and `profile`.
+- **Solution:** `security` talks to `profile` strictly through `profile.api`, disables root Tomcat registration for the JWT filter so errors flow through Spring Security cleanly, and uses `@Transactional(noRollbackFor = AuthenticationException.class)` in [`AuthService.java`](src/main/java/ma/youcode/affiliatelink/security/service/AuthService.java#L92-L116) so replayed tokens revoke all active sessions even when returning `401`.
 
 ### 2. Eliminating Offer IDOR (BOLA) Without Extra Database Lookups
-- **Challenge:** Prevent an `ADVERTISER` from creating offers under another brand's `advertiserId` or mutating/deleting another brand's offers.
-- **Solution:** `UserDetailsServiceImpl` returns [`AuthenticatedUser.java`](src/main/java/ma/youcode/affiliatelink/common/security/AuthenticatedUser.java) (`id`, `email`, `role`, `accountNonLocked`) in `common.security`. [`OffreController.java`](src/main/java/ma/youcode/affiliatelink/offer/controller/OffreController.java) injects `@AuthenticationPrincipal AuthenticatedUser currentUser`, passes `currentUser.id()` into [`OffreService.java`](src/main/java/ma/youcode/affiliatelink/offer/service/OffreService.java) (ignoring client-supplied owner IDs), and enforces `assertOwnership(...)` (`AccessDeniedException` → `403`).
+- **Challenge:** Prevent an `ADVERTISER` from creating, editing, or deleting offers belonging to another brand.
+- **Solution:** The authenticated principal carries the user's `id` and `role` directly in the security context, so controllers pass `currentUser.id()` into [`OffreService.java`](src/main/java/ma/youcode/affiliatelink/offer/service/OffreService.java) (ignoring any client-supplied owner ID) and enforce ownership (`403` on mismatch).
 
 ---
 
 ## Testing & Quality
 
-- **Architecture Verification:** `ModularityTest` (`ApplicationModules.of(AffiliateLinkApplication.class).verify()`)
-- **Production & Observability Suite:** `ExternalizedConfigTest` (prod secret enforcement & `@Validated` rules), `AffiliateMetricsTest` (`SimpleMeterRegistry` + `p95` histograms), `ActuatorIntegrationTest` (probes + `/actuator` RBAC)
-- **Security & Auth Suite:** `JwtServiceTest`, `JwtAuthenticationFilterTest`, `AuthServiceTest`, `AuthControllerTest` (`@WebMvcTest`), `RoleAccessTest`
-- **Module Unit, Slice & Integration Tests:** `OfferIntegrationTest`, `ProfileIntegrationTest`, `ProfileModuleVerificationTest` (PostgreSQL via Testcontainers `1.21.4`)
+- **Architecture Verification:** Enforces strict module boundaries via Spring Modulith (e.g., [`ModularityTest.java`](src/test/java/ma/youcode/affiliatelink/architecture/ModularityTest.java)).
+- **Concurrency & Idempotency (Testcontainers):** Verifies budget row locks, optimistic commission checks, and duplicate postback safety against real PostgreSQL (e.g., [`BudgetConcurrencyIntegrationTest.java`](src/test/java/ma/youcode/affiliatelink/affiliate/BudgetConcurrencyIntegrationTest.java)).
+- **Production & Observability:** Tests fail-fast prod secret validation, `p95` metrics histograms, and `/actuator` RBAC (e.g., [`ExternalizedConfigTest.java`](src/test/java/ma/youcode/affiliatelink/ExternalizedConfigTest.java)).
+- **Security & Module Slices:** Covers JWT auth, role/ownership access, and module workflows (e.g., [`RoleAccessTest.java`](src/test/java/ma/youcode/affiliatelink/security/RoleAccessTest.java)).
+- **CI Pipeline:** [`.gitlab-ci.yml`](.gitlab-ci.yml) runs unit, security, config, metrics, and modularity suites and packages the JAR on Java 17.
 
 Run the full test suite (requires Docker for Testcontainers integration tests):
 ```bash
 ./mvnw test
 ```
 
-Run the security & modularity tests (no Docker required):
+Run fast unit or architecture tests without Docker (example):
 ```bash
-./mvnw test "-Dtest=RoleAccessTest,JwtServiceTest,JwtAuthenticationFilterTest,AuthServiceTest,AuthControllerTest,OffreServiceTest,OffreControllerTest,ModularityTest"
+./mvnw test "-Dtest=ModularityTest,RoleAccessTest"
 ```
 
 ---
