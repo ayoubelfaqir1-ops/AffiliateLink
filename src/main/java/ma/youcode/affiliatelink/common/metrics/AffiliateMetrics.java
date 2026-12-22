@@ -29,7 +29,11 @@ public class AffiliateMetrics {
         // Pre-register so /actuator/metrics shows all 6 names immediately on startup
         Counter.builder("affiliate.postbacks.limites").register(registry);
         Counter.builder("affiliate.clics").tag("facturable", "true").register(registry);
-        Timer.builder("affiliate.postbacks").tag("resultat", "accepte").tag("raison", "AUCUNE").register(registry);
+        Timer.builder("affiliate.postbacks")
+                .tag("resultat", "accepte")
+                .tag("raison", "AUCUNE")
+                .publishPercentileHistogram()
+                .register(registry);
         Counter.builder("affiliate.commissions").tag("modele", "CPC").register(registry);
         Counter.builder("affiliate.commissions.decisions").tag("decision", "validee").register(registry);
         Counter.builder("affiliate.campagnes.pauses").tag("cause", "budget_epuise").register(registry);
@@ -50,6 +54,7 @@ public class AffiliateMetrics {
         sample.stop(Timer.builder("affiliate.postbacks")
                 .tag("resultat", resultat.name().toLowerCase(Locale.ROOT))
                 .tag("raison", raison.name())
+                .publishPercentileHistogram()
                 .register(registry));
     }
 

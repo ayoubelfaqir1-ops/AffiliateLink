@@ -1,6 +1,9 @@
 package ma.youcode.affiliatelink.common.metrics;
 
+import io.micrometer.core.instrument.Meter;
 import io.micrometer.core.instrument.Timer;
+import io.micrometer.core.instrument.config.MeterFilter;
+import io.micrometer.core.instrument.distribution.DistributionStatisticConfig;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import ma.youcode.affiliatelink.common.metrics.AffiliateMetrics.CampaignPauseCause;
 import ma.youcode.affiliatelink.common.metrics.AffiliateMetrics.CommissionDecision;
@@ -65,6 +68,28 @@ class AffiliateMetricsTest {
                 .tag("resultat", "doublon").tag("raison", "AUCUNE").timer().count()).isEqualTo(1L);
         assertThat(registry.get("affiliate.postbacks")
                 .tag("resultat", "refuse").tag("raison", "BUDGET_EPUISE").timer().count()).isEqualTo(1L);
+    }
+
+    @Test
+    @DisplayName("affiliate.postbacks Timer enables percentile histogram buckets for Grafana p95")
+    void postbacksTimerEnablesPercentileHistogramForP95() {
+        SimpleMeterRegistry filteredRegistry = new SimpleMeterRegistry();
+        java.util.concurrent.atomic.AtomicReference<DistributionStatisticConfig> captured =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        filteredRegistry.config().meterFilter(new MeterFilter() {
+            @Override
+            public DistributionStatisticConfig configure(Meter.Id id, DistributionStatisticConfig config) {
+                if ("affiliate.postbacks".equals(id.getName())) {
+                    captured.set(config);
+                }
+                return config;
+            }
+        });
+
+        new AffiliateMetrics(filteredRegistry);
+
+        assertThat(captured.get()).isNotNull();
+        assertThat(captured.get().isPercentileHistogram()).isTrue();
     }
 
     @Test
