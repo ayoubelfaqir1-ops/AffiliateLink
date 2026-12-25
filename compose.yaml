@@ -7,6 +7,11 @@ services:
       - 'POSTGRES_USER=${DATABASE_USER}'
     ports:
       - '5436:5432'
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
   otel-lgtm:
     image: 'grafana/otel-lgtm:latest'
@@ -17,3 +22,44 @@ services:
     volumes:
       - './observability/grafana/provisioning/dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/affiliatelink.yaml:ro'
       - './observability/grafana/dashboards:/otel-lgtm/grafana/conf/provisioning/dashboards/affiliatelink:ro'
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    profiles:
+      - app
+    ports:
+      - '8081:8081'
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_URL: jdbc:postgresql://postgres:5432/${DATABASE_NAME}
+      DB_USERNAME: ${DATABASE_USER}
+      DB_PASSWORD: ${DATABASE_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      AFFILIATE_IP_HASH_SECRET: ${AFFILIATE_IP_HASH_SECRET}
+      AFFILIATE_PUBLIC_BASE_URL: ${AFFILIATE_PUBLIC_BASE_URL:-http://localhost:8081}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
+    depends_on:
+      postgres:
+        condition: service_healthy
+      otel-lgtm:
+        condition: service_started
+
+  jenkins:
+    build:
+      context: ./jenkins
+      dockerfile: Dockerfile
+    profiles:
+      - jenkins
+    ports:
+      - '8080:8080'
+      - '50000:50000'
+    group_add:
+      - '0'
+    volumes:
+      - 'jenkins_home:/var/jenkins_home'
+      - '/var/run/docker.sock:/var/run/docker.sock'
+
+volumes:
+  jenkins_home:
