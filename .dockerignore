@@ -1,0 +1,32 @@
+# Version control & CI
+.git
+.gitignore
+.gitattributes
+.gitlab-ci.yml
+
+# IDE & tooling
+.idea
+.vscode
+.sonar
+.agents
+.freebuff
+
+# Build & runtime outputs
+target
+logs
+
+# Documentation & API collections
+docs
+postman
+*.md
+*.pdf
+
+# Local environment, compose & CI files
+.env
+.env.*
+!.env.example
+compose.yaml
+Dockerfile
+.dockerignore
+Jenkinsfile
+jenkins
