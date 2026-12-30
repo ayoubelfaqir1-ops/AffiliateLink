@@ -3,6 +3,7 @@ pipeline {
 
     environment {
         IMAGE_NAME = 'affiliatelink'
+        DOCKER_BUILDKIT = '1'
     }
 
     stages {
